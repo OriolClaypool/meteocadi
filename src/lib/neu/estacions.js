@@ -3,7 +3,7 @@
 // al navegador hi arriba la versió lleugera (lleugera()).
 // Rasos de Peguera no hi surt: fa anys que no obre els remuntadors (només trineus i raquetes).
 // Les xifres de cada estació (cotes, km) s'han de poder comprovar a la seva web oficial.
-import { PLACES } from '../places.js';
+import { ALL_PLACES as PLACES } from '../places.js';
 import { REGION_BY_SLUG } from '../regions.js';
 import { obertura } from './temporada.js';
 

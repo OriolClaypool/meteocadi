@@ -8,7 +8,7 @@ import MesMeteocadi from '../components/MesMeteocadi.astro';
 import SkiHome from '../components/SkiHome.astro';
 import CatalunyaAra from '../components/CatalunyaAra.astro';
 import { STATIONS, fmtAlt } from '../lib/stations.js';
-import { PLACE_BY_SLUG, forecastChips } from '../lib/places.js';
+import { PLACE_BY_SLUG, forecastChips, PISTES_PUBLIQUES } from '../lib/places.js';
 import { latestDay, extremes } from '../lib/archive.js';
 import { episodes } from '../lib/episodes.js';
 import { num, dayShort, dayMonthShort, longDate, cap, todayMadrid } from '../lib/format.js';
@@ -36,7 +36,7 @@ const contours = [...Array(10).keys()].map((j) => `translate(1180 260) rotate(${
 ---
 <Base
   title="El temps a Catalunya i al Cadí-Moixeró en directe | Meteocadí"
-  description={`El temps en directe a totes les estacions automàtiques de Catalunya, el radar de pluja, la previsió dels pobles i les pistes del Pirineu i la xarxa Meteocadí: ${STATIONS.length} estacions pròpies entre Bagà, Gósol, el Pedraforca i el Coll de Pal.`}
+  description={`El temps en directe a totes les estacions automàtiques de Catalunya, el radar de pluja, la previsió dels pobles i les muntanyes del Pirineu i la xarxa Meteocadí: ${STATIONS.length} estacions pròpies entre Bagà, Gósol, el Pedraforca i el Coll de Pal.`}
   path="/"
   header="overlay"
   preload={[
@@ -45,7 +45,7 @@ const contours = [...Array(10).keys()].map((j) => `translate(1180 260) rotate(${
   ]}
 >
   {/* De novembre a abril, la franja de Meteocadí Neu a dalt de tot, abans de la capçalera */}
-  {neuMonths && <SkiHome slot="top" />}
+  {PISTES_PUBLIQUES && neuMonths && <SkiHome slot="top" />}
   <section class="hero">
     <picture class="hero__img">
       <source media="(max-width: 640px)" srcset="/imatges/portada-mobil-800.webp" type="image/webp" />

@@ -1,7 +1,7 @@
 ---
 // Índex de llocs per zones: /temps (català) i /es/tiempo (castellà).
 import Base from '../layouts/Base.astro';
-import { placesIn } from '../lib/places.js';
+import { placesIn, PISTES_PUBLIQUES } from '../lib/places.js';
 import { REGIONS, localizeRegion } from '../lib/regions.js';
 import { localize } from '../lib/places-es.js';
 import { BY_ID, fmtAlt } from '../lib/stations.js';
@@ -26,7 +26,7 @@ const W = 'https://www.meteocadi.cat';
 const ld = [
   {
     '@type': 'ItemList',
-    name: es ? 'El tiempo en los pueblos, cimas y estaciones de esquí del Pirineo' : "El temps als pobles, cims i estacions d'esquí del Pirineu",
+    name: es ? 'El tiempo en los pueblos y las cimas del Pirineo' : 'El temps als pobles i els cims del Pirineu',
     itemListElement: all.map((p, i) => ({ '@type': 'ListItem', position: i + 1, name: `${es ? 'El tiempo' : 'El temps'} ${p.a}`, url: `${W}${base}${p.slug}` })),
   },
 ];
@@ -39,7 +39,7 @@ const sub = (p) =>
 const alt = (p) => (p.ski ? `${fmtAlt(p.points[p.points.length - 1].alt)} – ${fmtAlt(p.points[0].alt)}` : fmtAlt(p.alt));
 ---
 <Base
-  title={es ? 'El tiempo en el Pirineo: pueblos, cimas y estaciones de esquí | Meteocadí' : "El temps al Pirineu: pobles, cims i estacions d'esquí | Meteocadí"}
+  title={es ? 'El tiempo en el Pirineo: pueblos, cimas y collados | Meteocadí' : 'El temps al Pirineu: pobles, cims i colls | Meteocadí'}
   description={es
     ? "Previsión por horas y a 7 días calculada para la altitud de cada lugar en el Berguedà, la Cerdanya, el Ripollès, el Alt Urgell, el Solsonès, el Pallars, la Ribagorça, el Valle de Arán y Andorra, con datos en directo de las estaciones más cercanas."
     : "Previsió per hores i per a 7 dies calculada per a l'altitud de cada lloc al Berguedà, la Cerdanya, el Ripollès, l'Alt Urgell, el Solsonès, el Pallars, la Ribagorça, la Vall d'Aran i Andorra, amb dades en directe de les estacions més properes."}
@@ -56,7 +56,7 @@ const alt = (p) => (p.ski ? `${fmtAlt(p.points[p.points.length - 1].alt)} – ${
         ? 'Cada lugar tiene la previsión por horas calculada para su altitud y los datos en directo de las estaciones más cercanas: las de la red Meteocadí en el Cadí y el Berguedà, y las del Meteocat en el resto.'
         : "Cada lloc té la previsió per hores calculada per a la seva altitud i les dades en directe de les estacions més properes: les de la xarxa Meteocadí al Cadí i el Berguedà, i les del Meteocat a la resta."}</p>
       <p style="margin-top:16px;display:flex;flex-wrap:wrap;gap:12px;">
-        <a class="btn btn--blue" href={es ? '/es/esqui' : '/neu'} style="height:46px;font-size:16px;">{es ? 'Nieve y esquí' : 'Neu i esquí'}</a>
+        {PISTES_PUBLIQUES && <a class="btn btn--blue" href={es ? '/es/esqui' : '/neu'} style="height:46px;font-size:16px;">{es ? 'Nieve y esquí' : 'Neu i esquí'}</a>}
         <a class="btn btn--line" href={es ? '/es/montana' : '/muntanya'} style="height:46px;font-size:16px;background:#fff;">{es ? 'Condiciones en la montaña' : 'Condicions a la muntanya'}</a>
         {!es && <a class="btn btn--line" href="/cap-de-setmana" style="height:46px;font-size:16px;background:#fff;">Previsió per al cap de setmana</a>}
       </p>

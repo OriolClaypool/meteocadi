@@ -3,7 +3,7 @@
 // En català a /muntanya i en castellà a /es/montana.
 import Base from '../layouts/Base.astro';
 import MountainNotice from './MountainNotice.astro';
-import { MOUNTAINS } from '../lib/places.js';
+import { MOUNTAINS, PISTES_PUBLIQUES } from '../lib/places.js';
 import { localize } from '../lib/places-es.js';
 import { STATIONS, BY_ID, fmtAlt, shortName } from '../lib/stations.js';
 import { fetchMountain, summitsTableHTML } from '../lib/mountain.js';
@@ -35,8 +35,8 @@ const ld = [
 <Base
   title={es ? 'Condiciones en la montaña: Cadí, Pedraforca, la Tosa, La Molina y Masella | Meteocadí' : 'Condicions a la muntanya: Cadí, Pedraforca, la Tosa, la Molina i Masella | Meteocadí'}
   description={es
-    ? "Viento, temperatura y sensación térmica en directo en las estaciones altas del Cadí-Moixeró, y previsión por altitud en las cimas y estaciones de esquí: Pedraforca, Comabona, Tosa d'Alp, La Molina, Masella y más."
-    : "Vent, temperatura i sensació tèrmica en directe a les estacions altes del Cadí-Moixeró, i previsió per altitud als cims i estacions d'esquí: Pedraforca, Comabona, Tosa d'Alp, la Molina, Masella i més."}
+    ? "Viento, temperatura y sensación térmica en directo en las estaciones altas del Cadí-Moixeró, y previsión por altitud en las cimas y collados: Pedraforca, Comabona, Tosa d'Alp y más."
+    : "Vent, temperatura i sensació tèrmica en directe a les estacions altes del Cadí-Moixeró, i previsió per altitud als cims i colls: Pedraforca, Comabona, Tosa d'Alp i més."}
   path={es ? '/es/montana' : '/muntanya'}
   card={{ pins: points.map((q) => [q.lat, q.lng]) }}
   jsonLd={ld}
@@ -49,8 +49,8 @@ const ld = [
       <nav class="crumbs" aria-label="Ruta"><a href="/">{es ? 'Inicio' : 'Inici'}</a><span>›</span><span>{es ? 'Montaña' : 'Muntanya'}</span></nav>
       {es ? <h1>Condiciones en la montaña <em>del Cadí-Moixeró</em></h1> : <h1>Condicions a la muntanya <em>del Cadí-Moixeró</em></h1>}
       <p>{es
-        ? 'Las cuatro estaciones más altas de la red en directo, de 1.650 a 2.440 m, y la previsión calculada para la altitud de cada cima, collado y estación de esquí de la zona.'
-        : "Les quatre estacions més altes de la xarxa en directe, de 1.650 a 2.440 m, i la previsió calculada per a l'altitud de cada cim, coll i estació d'esquí de la zona."}</p>
+        ? 'Las cuatro estaciones más altas de la red en directo, de 1.650 a 2.440 m, y la previsión calculada para la altitud de cada cima, collado y refugio de la zona.'
+        : "Les quatre estacions més altes de la xarxa en directe, de 1.650 a 2.440 m, i la previsió calculada per a l'altitud de cada cim, coll i refugi de la zona."}</p>
       <div style="margin-top:22px;max-width:900px;"><MountainNotice short lang={lang} /></div>
     </div>
   </section>
@@ -85,7 +85,7 @@ const ld = [
         <div class="sec__head">
           <div>
             <span class="eyebrow">{es ? 'PREVISIÓN POR ALTITUD · 3 DÍAS' : 'PREVISIÓ PER ALTITUD · 3 DIES'}</span>
-            {es ? <h2 class="h2">Previsión en las cimas <em>y en las pistas</em></h2> : <h2 class="h2">Previsió als cims <em>i a les pistes</em></h2>}
+            {es ? <h2 class="h2">Previsión en las cimas <em>y los collados</em></h2> : <h2 class="h2">Previsió als cims <em>i als colls</em></h2>}
             <p class="sub">{es ? 'Mínima y máxima, racha máxima y nieve prevista a la altitud de cada lugar. Toca un lugar para ver el detalle.' : "Mínima i màxima, ratxa màxima i neu prevista a l'altitud de cada lloc. Toca un lloc per veure'n el detall."}</p>
           </div>
         </div>
@@ -113,7 +113,7 @@ const ld = [
 
   <section class="sec" style="padding:56px 0 72px;">
     <div class="wrap" style="display:flex;flex-direction:column;gap:28px;">
-      <p><a class="link-arrow" href={es ? '/es/esqui' : '/neu'}>{es ? 'Nieve y esquí: previsión de 7 días en todas las estaciones →' : 'Neu i esquí: previsió de 7 dies a totes les estacions →'}</a></p>
+      {PISTES_PUBLIQUES && <p><a class="link-arrow" href={es ? '/es/esqui' : '/neu'}>{es ? 'Nieve y esquí: previsión de 7 días en todas las estaciones →' : 'Neu i esquí: previsió de 7 dies a totes les estacions →'}</a></p>}
       <MountainNotice lang={lang} />
     </div>
   </section>

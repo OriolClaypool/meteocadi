@@ -52,8 +52,8 @@ const names = (l) => {
   return n.length > 1 ? `${n.slice(0, -1).join(', ')} ${es ? 'y' : 'i'} ${n[n.length - 1]}` : n[0] ?? '';
 };
 const title = es
-  ? `${heading}: previsión por pueblos y pistas de esquí | Meteocadí`
-  : `${heading}: previsió per pobles i pistes d'esquí | Meteocadí`;
+  ? `${heading}: previsión por pueblos y montañas | Meteocadí`
+  : `${heading}: previsió per pobles i muntanyes | Meteocadí`;
 const description = es
   ? `Previsión por horas y a 7 días ${r.a}, calculada para la altitud de cada lugar: ${names(towns.slice(0, 6))}${resorts.length ? `, y las estaciones de esquí de ${names(resorts)}` : ''}.`
   : `Previsió per hores i per a 7 dies ${r.a}, calculada per a l'altitud de cada lloc: ${names(towns.slice(0, 6))}${resorts.length ? `, i les estacions d'esquí de ${names(resorts)}` : ''}.`;
@@ -125,7 +125,7 @@ const tabData = ordered.map((p) => ({ s: p.slug, lat: p.lat, lng: p.lng, alt: p.
           </tbody>
         </table>
       </div>
-      <p class="mfc__note">{es ? 'Fuente: Open-Meteo. En las estaciones de esquí, la previsión es para la base de las pistas.' : "Font: Open-Meteo. A les estacions d'esquí, la previsió és per a la base de les pistes."}</p>
+      <p class="mfc__note">{es ? 'Fuente: Open-Meteo.' : 'Font: Open-Meteo.'}</p>
     </div>
   </section>
 
