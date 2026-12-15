@@ -302,10 +302,18 @@ const CADI_PLACES = [
 // Zona de cada lloc del Cadí (la de places-pirineu.js ja hi va escrita). zona 'cadi': la zona de la xarxa,
 // la que surt al peu, a /muntanya i al cap de setmana.
 const REGION_OF = { 'la-molina': 'cerdanya', masella: 'cerdanya', 'port-del-comte': 'solsones', 'tuixent-la-vansa': 'alt-urgell' };
-export const PLACES = [
+// Pistes d'esquí fora del web públic des del 12/12/2026 (l'Oriol ho ha aturat tot el que és de neu i esquí).
+// PISTES_PUBLIQUES = true ho torna a posar: les pàgines de les estacions d'esquí, els enllaços i /neu
+// (aquestes últimes, a més, cal treure el _ del nom a src/pages i les redireccions de vercel.json).
+export const PISTES_PUBLIQUES = false;
+// Tots els llocs, també les estacions d'esquí (Meteocadí Neu i l'estudi en tiren)
+export const ALL_PLACES = [
   ...CADI_PLACES.map((p) => ({ ...p, region: REGION_OF[p.slug] ?? 'bergueda', zona: 'cadi' })),
   ...PIRINEU.map((p) => ({ ...p, zona: 'pirineu' })),
 ];
+export const isSkiPlace = (p) => !!p.ski || p.kind === 'esqui';
+// Els llocs del web públic
+export const PLACES = PISTES_PUBLIQUES ? ALL_PLACES : ALL_PLACES.filter((p) => !isSkiPlace(p));
 export const CADI = PLACES.filter((p) => p.zona === 'cadi');
 
 export const PLACE_BY_SLUG = Object.fromEntries(PLACES.map((p) => [p.slug, p]));
@@ -341,7 +349,7 @@ export const FORECAST_CHIPS = ['baga', 'gosol', 'saldes', 'coll-de-pal', 'la-pob
 export const FORECAST_CHIPS_WINTER = ['la-molina', 'masella', 'puigcerda', 'port-del-comte', 'baga'];
 export function forecastChips(iso) {
   const m = Number(iso.slice(5, 7));
-  const list = m >= 11 || m <= 4 ? FORECAST_CHIPS_WINTER : FORECAST_CHIPS;
+  const list = PISTES_PUBLIQUES && (m >= 11 || m <= 4) ? FORECAST_CHIPS_WINTER : FORECAST_CHIPS;
   return list.filter((s) => PLACE_BY_SLUG[s]);
 }
 

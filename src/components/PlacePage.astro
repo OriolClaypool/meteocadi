@@ -9,7 +9,7 @@ import Forecast from './Forecast.astro';
 import MountainNotice from './MountainNotice.astro';
 import MountainForecast from './MountainForecast.astro';
 import RoadStatus from './RoadStatus.astro';
-import { PLACE_BY_SLUG, placesIn, nearbyPlaces, isMountain, isRoad, distanceKm } from '../lib/places.js';
+import { PISTES_PUBLIQUES, PLACE_BY_SLUG, placesIn, nearbyPlaces, isMountain, isRoad, distanceKm } from '../lib/places.js';
 import { REGIONS, REGION_BY_SLUG, localizeRegion, deA } from '../lib/regions.js';
 import { localize, esPath, caPath } from '../lib/places-es.js';
 import { fetchMountain, mountainText, lowerCommon } from '../lib/mountain.js';
@@ -296,7 +296,7 @@ const skiFacts = p.ski
         {p.zona === 'cadi' && (es
           ? <p><a href="/cap-de-setmana">El tiempo este fin de semana en toda la zona (en catalán) →</a></p>
           : <p><a href="/cap-de-setmana">Què farà aquest cap de setmana {p.a} i a la resta de la zona →</a></p>)}
-        {['coll-de-pal', 'refugi-de-rebost', 'baga', 'gosol', 'saldes'].includes(p.slug) && (
+        {PISTES_PUBLIQUES && ['coll-de-pal', 'refugi-de-rebost', 'baga', 'gosol', 'saldes'].includes(p.slug) && (
           <p><a href={es ? '/es/nieve-con-ninos' : '/neu-amb-nens'}>{es ? 'Dónde ir a la nieve con niños y trineos por la zona →' : 'On anar a la neu amb nens i trineus per la zona →'}</a></p>
         )}
         <p><a href={`${base}${region.slug}`}>{es ? `El tiempo en todos los lugares ${deA(region.a, lang)}` : `El temps a tots els llocs ${deA(region.a, lang)}`} →</a></p>
@@ -341,7 +341,7 @@ const skiFacts = p.ski
 
   <section class="sec sec--pale" style="padding:64px 0;">
     <div class="wrap">
-      {hub && <p style="margin-bottom:18px;"><a class="link-arrow" href={es ? '/es/montana' : '/muntanya'}>{es ? 'Condiciones en todas las cimas y estaciones de esquí →' : "Condicions a tots els cims i estacions d'esquí →"}</a></p>}
+      {hub && <p style="margin-bottom:18px;"><a class="link-arrow" href={es ? '/es/montana' : '/muntanya'}>{es ? 'Condiciones en todas las cimas y collados →' : 'Condicions a tots els cims i colls →'}</a></p>}
       <h2 style="font-size:24px;font-weight:800;margin-bottom:16px;">{es ? `El tiempo en otros lugares ${deA(region.a, lang)}` : `El temps a altres llocs ${deA(region.a, lang)}`}</h2>
       <div style="display:flex;flex-wrap:wrap;gap:10px;">
         {siblings.map((x) => <a class="btn btn--line" style="height:44px;font-size:15px;background:#fff;" href={`${base}${x.slug}`}>{x.name}</a>)}

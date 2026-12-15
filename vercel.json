@@ -356,13 +356,63 @@
     },
     {
       "source": "/esqui",
-      "destination": "/neu",
-      "permanent": true
+      "destination": "/muntanya",
+      "permanent": false
     },
     {
       "source": "/esqui.html",
-      "destination": "/neu",
-      "permanent": true
+      "destination": "/muntanya",
+      "permanent": false
+    },
+    {
+      "source": "/neu",
+      "destination": "/muntanya",
+      "permanent": false
+    },
+    {
+      "source": "/neu/:path*",
+      "destination": "/muntanya",
+      "permanent": false
+    },
+    {
+      "source": "/neu-amb-nens",
+      "destination": "/muntanya",
+      "permanent": false
+    },
+    {
+      "source": "/es/esqui",
+      "destination": "/es/montana",
+      "permanent": false
+    },
+    {
+      "source": "/es/esqui/:path*",
+      "destination": "/es/montana",
+      "permanent": false
+    },
+    {
+      "source": "/es/nieve-con-ninos",
+      "destination": "/es/montana",
+      "permanent": false
+    },
+    {
+      "source": "/colabora",
+      "destination": "/contacte",
+      "permanent": false
+    },
+    {
+      "source": "/dossier",
+      "destination": "/contacte",
+      "permanent": false
+    },
+    {
+      "source": "/temps/:slug(la-molina|masella|port-del-comte|rasos-de-peguera|tuixent-la-vansa|estacio-de-lles|estacio-d-aransa|guils-fontanera|vall-de-nuria|vallter|espot-esqui|port-aine|tavascan|boi-taull|baqueira-beret|grandvalira|pal-arinsal|ordino-arcalis)",
+      "destination": "/temps",
+      "permanent": false
+    },
+    {
+      "source": "/es/tiempo/:slug(la-molina|masella|port-del-comte|rasos-de-peguera|tuixent-la-vansa|estacio-de-lles|estacio-d-aransa|guils-fontanera|vall-de-nuria|vallter|espot-esqui|port-aine|tavascan|boi-taull|baqueira-beret|grandvalira|pal-arinsal|ordino-arcalis)",
+      "destination": "/es/tiempo",
+      "permanent": false
     }
   ],
   "headers": [
