@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STATIONS, BY_ID } from '../src/lib/stations.js';
-import { LIMITS, inRange, rainSuspects, windSuspects } from '../src/lib/qc.js';
+import { LIMITS, inRange, rainSuspects, windSuspects, snowLikely } from '../src/lib/qc.js';
 
 const SITE = 'https://www.meteocadi.cat';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -43,9 +43,12 @@ const TEXT = {
 // fonts (opcional): { radar, arome, neu, mesurada, xema } amb la resposta de cada funció (null si no ha respost) i
 // radarAhir (si el fitxer de la pluja del radar d'ahir hi és); si no es passa, les altres fonts no es miren.
 // Retorna { problems: [{ key, id, kind, title, detail }], working: Set de claus que se sap que tornen a funcionar }.
-export function inspect({ ara, yesterday, now = new Date(), checkArchive = true, fonts = null }) {
+export function inspect({ ara, yesterday, yesterdayHours = null, now = new Date(), checkArchive = true, fonts = null }) {
   const problems = new Map();
   const working = new Set();
+  // Pluviòmetres que no han recollit perquè nevava (qc.js, snowLikely): no són un embús. clau -> explicació
+  const snow = new Map();
+  const fmt = (t) => String(t).replace('.', ',').replace('-', '−');
   const add = (id, kind, title, detail) => {
     const key = `${id}:${kind}`;
     if (!problems.has(key)) problems.set(key, { key, id, kind, title, detail });
@@ -84,7 +87,8 @@ export function inspect({ ara, yesterday, now = new Date(), checkArchive = true,
       const bad = new Set(d.bad || []);
       if (bad.has('temp')) station(s.id, 'temperatura');
       else if (d.temp != null) working.add(`${s.id}:temperatura`);
-      if (bad.has('rain')) station(s.id, 'pluja');
+      if (bad.has('rain') && d.snow) snow.set(`${s.id}:pluja`, `avui, ${fmt(d.snow.t)} °C de mitjana durant les ${d.snow.hours} hores que plovia a la resta de la xarxa`);
+      else if (bad.has('rain')) station(s.id, 'pluja');
       if (bad.has('wind')) station(s.id, 'vent');
     }
     // Pluviòmetre i anemòmetre: només es poden donar per bons quan plou o fa vent (si no, no se sap)
@@ -107,7 +111,12 @@ export function inspect({ ara, yesterday, now = new Date(), checkArchive = true,
     const rs = rainSuspects(rain);
     const ws = windSuspects(gust);
     const day = yesterday.date ? ` (ahir, ${yesterday.date.split('-').reverse().slice(0, 2).map(Number).join('/')})` : '';
-    for (const id of rs) station(id, 'pluja', `Darrer dia comprovat${day}: ${rain[id]} mm.`);
+    const hourly = yesterdayHours ? Object.fromEntries(Object.entries(yesterdayHours.stations || {}).filter(([, v]) => v?.h).map(([id, v]) => [id, { h: v.h, temp: v.tempAvg, rain: v.rain }])) : null;
+    const sn = snowLikely(rs, hourly);
+    for (const id of rs) {
+      if (sn.has(id)) snow.set(`${id}:pluja`, `${day.trim().replace(/^\(|\)$/g, '')}: ${fmt(sn.get(id).t)} °C de mitjana durant les ${sn.get(id).hours} hores que plovia a la resta de la xarxa`);
+      else station(id, 'pluja', `Darrer dia comprovat${day}: ${rain[id]} mm.`);
+    }
     for (const id of ws) station(id, 'vent');
     const mr = median(Object.values(rain));
     const mg = median(Object.values(gust));
@@ -147,8 +156,11 @@ export function inspect({ ara, yesterday, now = new Date(), checkArchive = true,
       `${SITE}/api/xema ${!x ? 'no ha respost' : x.error || !x.stations?.length ? 'no porta estacions' : `porta dades de fa ${lag} minuts`}. És el portal de dades obertes de la Generalitat, que de tant en tant s'atura; el mapa de Catalunya ho diu als visitants i torna sol.`);
   }
   // Una clau que encara és un problema no pot ser "bona" (p. ex., pluviòmetre dolent avui però bo ahir)
-  for (const k of problems.keys()) working.delete(k);
-  return { problems: [...problems.values()], working };
+  for (const k of problems.keys()) {
+    working.delete(k);
+    snow.delete(k);
+  }
+  return { problems: [...problems.values()], working, snow };
 }
 
 // ------------------------------------------------------------------ incidències a GitHub
@@ -171,7 +183,7 @@ function issueBody(p, owner, now) {
   return lines.join('\n');
 }
 
-export async function sync({ problems, working }, { gh, owner, now = new Date(), log = console.log }) {
+export async function sync({ problems, working, snow = new Map() }, { gh, owner, now = new Date(), log = console.log }) {
   const open = (await gh('GET', '/issues?state=open&per_page=100')).filter((i) => !i.pull_request && keyOf(i.body));
   const byKey = new Map(open.map((i) => [keyOf(i.body), i]));
   const done = [];
@@ -185,6 +197,14 @@ export async function sync({ problems, working }, { gh, owner, now = new Date(),
     done.push(['obert', p.key]);
   }
   for (const [key, issue] of byKey) {
+    // Un avís de pluviòmetre que en realitat era neu: es tanca explicant-ho (la web ja deixa aquella precipitació fora)
+    if (snow.has(key) && !working.has(key)) {
+      await gh('POST', `/issues/${issue.number}/comments`, { body: `Era neu, no un pluviòmetre embussat (${snow.get(key)}). Un pluviòmetre sense escalfar no mesura la neu: la web deixa aquella precipitació fora i no la mostra com a 0 mm. Tanco la incidència (comprovat el ${when(now)}).` });
+      await gh('PATCH', `/issues/${issue.number}`, { state: 'closed', state_reason: 'not_planned' });
+      log(`tancat (neu): ${issue.title} (#${issue.number})`);
+      done.push(['tancat-neu', key]);
+      continue;
+    }
     if (!working.has(key)) continue;
     await gh('POST', `/issues/${issue.number}/comments`, { body: `Torna a funcionar (comprovat el ${when(now)}). Tanco la incidència.` });
     await gh('PATCH', `/issues/${issue.number}`, { state: 'closed', state_reason: 'completed' });
@@ -211,6 +231,8 @@ async function main() {
   const y = ymd(new Date(now.getTime() - 24 * 3600e3));
   const file = path.join(ROOT, 'dades', y.slice(0, 4), `${y}.json`);
   const yesterday = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+  const hfile = path.join(ROOT, 'dades', y.slice(0, 4), 'hores', `${y}.json`);
+  const yesterdayHours = fs.existsSync(hfile) ? JSON.parse(fs.readFileSync(hfile, 'utf8')) : null;
   // L'arxiu es fa entre les 4 i les 5 UTC; a la primera passada del matí encara pot no ser-hi
   const checkArchive = now.getUTCHours() >= 9;
   // Les altres fonts: una petició a cada funció (totes passen per la CDN; no gasten cap quota)
@@ -225,8 +247,9 @@ async function main() {
   };
   const [radar, arome, neu, mesurada, xema] = await Promise.all(['/api/capes/radar', '/api/capes/arome', '/api/neu', '/api/neu/mesurada', '/api/xema'].map(get));
   const radarAhir = fs.existsSync(path.join(ROOT, 'dades', 'radar', y.slice(0, 4), `${y}.json`));
-  const result = inspect({ ara, yesterday, now, checkArchive, fonts: { radar, arome, neu, mesurada, xema, radarAhir } });
+  const result = inspect({ ara, yesterday, yesterdayHours, now, checkArchive, fonts: { radar, arome, neu, mesurada, xema, radarAhir } });
   console.log(`Problemes: ${result.problems.length ? result.problems.map((p) => p.title).join(' · ') : 'cap'}`);
+  if (result.snow.size) console.log(`Neu (no s'avisa): ${[...result.snow].map(([k, v]) => `${k} (${v})`).join(' · ')}`);
   if (dry) {
     console.log('(prova: no es toca GitHub)');
     for (const p of result.problems) console.log(`\n--- ${p.title}\n${issueBody(p, process.env.GITHUB_REPOSITORY_OWNER || 'propietari', now)}`);

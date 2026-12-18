@@ -9,7 +9,7 @@
 // l'estació porta bad: ['rain', 'wind', 'temp'] amb el que s'ha descartat. Si els sensors exteriors no donen
 // res (temperatura, humitat i vent buits), l'estació surt com a down (fora de servei) i també stale.
 import { STATIONS, BY_ID } from '../src/lib/stations.js';
-import { LIMITS, clean, despike, rainSuspects, windSuspects, tempSuspects, rainSpikes, gustSpikes, rainToday } from '../src/lib/qc.js';
+import { LIMITS, clean, despike, rainSuspects, windSuspects, tempSuspects, rainSpikes, gustSpikes, rainToday, snowLikely, hourlyFromSeries } from '../src/lib/qc.js';
 import { onlyCleanUrl } from './_net.js';
 
 const KEY = () => process.env.WU_API_KEY || 'b146442062ee4f8a86442062ee4f8acd';
@@ -168,7 +168,12 @@ export function qualityControl(stations) {
   }
   const ok = live.filter(([, d]) => !d.down);
   const pick = (k) => Object.fromEntries(ok.map(([id, d]) => [id, d[k]]));
-  for (const id of new Set([...rainSuspects(pick('rain')), ...rainSpikes(pick('rain'))])) drop(stations[id], 'rain');
+  // Pluviòmetre que no recull: si l'estació era sota zero mentre plovia a la resta, és neu (snow: { t, hours }); la
+  // pluja queda fora igualment, però vigila.mjs no l'avisa com un embús. Es mira abans de buidar les sèries.
+  const rs = rainSuspects(pick('rain'));
+  const snow = snowLikely(rs, Object.fromEntries(ok.map(([id, d]) => [id, hourlyFromSeries(d.series)])));
+  for (const [id, v] of snow) stations[id].snow = v;
+  for (const id of new Set([...rs, ...rainSpikes(pick('rain'))])) drop(stations[id], 'rain');
   for (const id of new Set([...windSuspects(pick('gustMax')), ...gustSpikes(pick('gustMax'), pick('windAvg'))])) drop(stations[id], 'wind');
   for (const id of tempSuspects(pick('temp'))) drop(stations[id], 'temp');
   for (const id of tempSuspects(pick('max'), 10)) stations[id].max = null;
