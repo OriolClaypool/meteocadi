@@ -55,6 +55,53 @@ export function rainSuspects(values) {
   return out;
 }
 
+// Neu probable: un pluviòmetre sense escalfar no mesura la neu (la deixa a l'embut fins que es fon), així que als cims
+// marca 0 mentre a la vall plou. Si l'estació era a SNOW_T °C o menys (mitjana) a les hores en què la resta de la xarxa
+// recollia pluja, la seva precipitació continua fora (no és fiable), però no és un pluviòmetre embussat i no s'avisa com
+// a tal (17/12/2026: Pedraforca, Coll de Pal i Tancalaporta a 0 mm, entre -0,7 i -3,4 °C, amb 5-8 mm a la vall).
+// ids: les estacions sospitoses (rainSuspects); hourly: { id: { h: [clau de l'hora], temp: [°C], rain: [mm en aquella
+// hora] } }. Una hora és "de pluja" si 3 estacions més hi recullen 0,2 mm o més. Retorna Map id -> { t, hours }.
+export const SNOW_T = 0.5;
+export function snowLikely(ids, hourly, maxT = SNOW_T) {
+  const out = new Map();
+  for (const id of ids) {
+    const me = hourly?.[id];
+    if (!me?.h?.length) continue;
+    const wet = new Map();
+    for (const [j, o] of Object.entries(hourly)) {
+      if (j === id || !o?.h) continue;
+      o.h.forEach((h, k) => { if (o.rain?.[k] != null && o.rain[k] >= 0.2) wet.set(h, (wet.get(h) || 0) + 1); });
+    }
+    const ts = me.h.map((h, k) => ((wet.get(h) || 0) >= 3 ? me.temp?.[k] : null)).filter((v) => v != null && Number.isFinite(v));
+    if (!ts.length) continue;
+    const t = Math.round((ts.reduce((a, b) => a + b, 0) / ts.length) * 10) / 10;
+    if (t <= maxT) out.set(id, { t, hours: ts.length });
+  }
+  return out;
+}
+
+// Hora a hora d'una sèrie en directe ({ t: [epoch s], temp: [°C], rainDay: [mm acumulats des de mitjanit] }), per a
+// snowLikely: temperatura mitjana i pluja de cada hora (increment de l'acumulat respecte de l'hora anterior).
+export function hourlyFromSeries(series) {
+  if (!series?.t?.length) return null;
+  const h = [], temp = [], rain = [];
+  let prev = null;
+  for (let i = 0; i < series.t.length; ) {
+    const key = Math.floor(series.t[i] / 3600);
+    const ts = [];
+    let last = null;
+    for (; i < series.t.length && Math.floor(series.t[i] / 3600) === key; i++) {
+      if (series.temp?.[i] != null) ts.push(series.temp[i]);
+      if (series.rainDay?.[i] != null) last = series.rainDay[i];
+    }
+    h.push(key);
+    temp.push(ts.length ? ts.reduce((a, b) => a + b, 0) / ts.length : null);
+    rain.push(last == null ? null : Math.max(0, last - (prev ?? 0)));
+    if (last != null) prev = last;
+  }
+  return { h, temp, rain };
+}
+
 // Anemòmetre encallat: ratxa màxima de 0 (o cap) quan la mediana de la resta de la xarxa és de 20 km/h o més
 export function windSuspects(values) {
   const out = new Set();
