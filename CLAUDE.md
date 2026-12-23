@@ -147,6 +147,7 @@ Top menu since 20 Oct 2026 (`Header.astro`, Oriol chose "Desplegables"): El temp
 ## Spanish pages (/es/)
 - `/es/tiempo`, `/es/tiempo/[slug]`, `/es/montana`, `/es/nieve-con-ninos`, `/es/esqui` and `/es/esqui/[estacio]`, built from the same components as the Catalan pages (`PlacePage.astro`, `MountainHub.astro`, `FamilySnow.astro`, `NeuInici.astro`, `NeuFitxa.astro`) with `lang="es"`. Catalan is primary: hreflang pairs with Catalan as x-default, no automatic language redirects, and no Spanish home page (searches for "Meteocadí" must land on the Catalan site).
 - Spanish place texts live in `src/lib/places-es.js` (keep in sync with `places.js`; toponyms stay in Catalan). UI strings for shared components are in `src/lib/i18n.js`; client scripts read the language from `<html lang>`.
+- Build caches shared by both languages must hold language-neutral data only: `fetchMountain` caches the raw Open-Meteo response, not the parsed points, because their `label` is translated (until 23 Dec 2026 the Catalan pages with altitude points showed the Spanish labels, e.g. "boca norte").
 - Base takes `lang` and `alternates` ({ ca, es } paths); the header shows a small ES / CA link when a page has both.
 
 ## Road status (Servei Català de Trànsit, open data)
