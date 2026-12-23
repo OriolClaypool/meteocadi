@@ -1,6 +1,6 @@
 ---
 // Estat de la carretera: incidències del Servei Català de Trànsit (dades obertes) i càmeres de trànsit.
-// Es carrega al navegador des de /api/transit i /api/camera (amb memòria cau al servidor).
+// Les incidències es carreguen de /api/transit (amb memòria cau al servidor); les imatges, directament de l'SCT.
 interface Props {
   roads?: { road: string; from?: number; to?: number; label: string }[];
   areas?: { lat: number; lng: number; km: number }[]; // incidències a menys de km d'aquests punts
@@ -93,7 +93,7 @@ const SCT = 'https://transit.gencat.cat/ca/informacio-viaria/estat-transit/';
     root.querySelectorAll<HTMLImageElement>('[data-cam]').forEach((img) => {
       img.onerror = () => img.closest('figure')?.classList.add('is-off');
       img.onload = () => img.closest('figure')?.classList.remove('is-off');
-      img.src = `/api/camera?id=${img.dataset.cam}&t=${Math.floor(Date.now() / 300000)}`;
+      img.src = `https://mct.gencat.cat/mct2bo/RenderService?sctidcam=${img.dataset.cam}.gif&t=${Math.floor(Date.now() / 300000)}`;
     });
   }
 

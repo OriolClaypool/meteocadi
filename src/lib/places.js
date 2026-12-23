@@ -289,7 +289,6 @@ const CADI_PLACES = [
     roads: [{ road: 'C-16', from: 110, to: 135, label: 'la C-16 entre els km 110 i 135' }],
     cameras: [
       { id: 'c1658', label: 'C-16, km 118,9 (Bagà)' },
-      { id: 'c1661', label: 'C-16, km 122,3 (Guardiola de Berguedà)' },
     ],
     intro: [
       "El túnel del Cadí, a la C-16, travessa la serra del Cadí entre el Berguedà i la Cerdanya. Fa 5.026 metres i es va inaugurar el 30 d'octubre de 1984. La boca sud és al terme de Guardiola de Berguedà, a 1.175 m, i la boca nord, al d'Urús, a 1.236 m.",

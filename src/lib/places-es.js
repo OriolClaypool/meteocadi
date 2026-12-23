@@ -179,7 +179,7 @@ export const PLACES_ES = {
     a: 'en el túnel del Cadí',
     points: ['Boca norte, en Urús', 'Boca sur, en Guardiola de Berguedà'],
     roads: ['la C-16 entre los km 110 y 135'],
-    cameras: ['C-16, km 118,9 (Bagà)', 'C-16, km 122,3 (Guardiola de Berguedà)'],
+    cameras: ['C-16, km 118,9 (Bagà)'],
     intro: [
       'El túnel del Cadí, en la C-16, atraviesa la sierra del Cadí entre el Berguedà y la Cerdanya. Mide 5.026 metros y se inauguró el 30 de octubre de 1984. La boca sur está en el término de Guardiola de Berguedà, a 1.175 m, y la boca norte, en el de Urús, a 1.236 m.',
       'A cada lado del túnel el tiempo puede ser muy diferente, y por eso la previsión de esta página está calculada para las dos bocas. Fíjate sobre todo en la isoterma de 0 °C: si baja cerca de la altitud de las bocas, en la carretera puede haber nieve o hielo.',
