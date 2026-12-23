@@ -26,6 +26,7 @@ const FORMATS = {
 
 const NOTES = {
   dem: "El color és una estimació entre estacions que té en compte l'altitud del terreny.",
+  neu: "El color és una estimació a partir d'una vintena de sensors de neu i de l'altitud del terreny.",
   wind: "El color és una estimació entre estacions i només orientativa: el vent canvia molt d'un lloc a l'altre.",
   plain: 'El color és una estimació entre estacions.',
   radar: "El color és una estimació entre estacions ajustada amb el radar (OPERA d'EUMETNET, CC BY 4.0).",

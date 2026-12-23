@@ -24,6 +24,20 @@ export function rainClasses(max) {
 }
 export const WSTOP = [[0, 203, 213, 225], [10, 14, 165, 233], [20, 20, 184, 166], [30, 132, 204, 22], [40, 234, 179, 8], [55, 249, 115, 22], [70, 220, 38, 38], [90, 153, 27, 27]];
 export const HSTOP = [[20, 234, 179, 8], [30, 191, 219, 254], [50, 96, 165, 250], [70, 59, 130, 246], [85, 37, 99, 235], [100, 30, 64, 175]];
+// Neu (cm): del blau pàl·lid al lila i al magenta fosc, per classes, sense repetir els tons de la pluja. Les mateixes
+// tonalitats per al gruix (NSTOP) i per a la neu nova en 24 hores (NOVASTOP), amb classes més petites. Per sota de la
+// primera classe no es pinta (soroll dels sensors).
+const NEU_RGB = [[205, 224, 255], [165, 196, 252], [124, 160, 245], [93, 120, 232], [88, 80, 210], [108, 48, 184], [138, 30, 160], [156, 18, 122], [122, 10, 80], [80, 4, 48]];
+const neu = (classes) => classes.map((c, i) => [c, ...NEU_RGB[i]]);
+export const NSTOP = neu([3, 10, 20, 35, 50, 75, 100, 150, 200, 300]);
+export const NOVASTOP = neu([2, 5, 10, 15, 20, 30, 40, 50, 75, 100]);
+
+// Classes de la llegenda de la neu: fins a la que queda just per sobre del màxim (com a mínim, sis)
+export function snowClasses(key, max) {
+  const all = SCALES[key].stops.map((s) => s[0]);
+  const i = all.findIndex((c) => c > max);
+  return all.slice(0, i < 0 ? all.length : Math.max(6, i + 1));
+}
 
 // stops i si la variable va per classes (step) o en degradat
 export const SCALES = {
@@ -31,6 +45,8 @@ export const SCALES = {
   rain: { stops: RSTOP, step: true },
   gust: { stops: WSTOP }, wind: { stops: WSTOP },
   hr: { stops: HSTOP },
+  snow: { stops: NSTOP, step: true },
+  nova: { stops: NOVASTOP, step: true },
 };
 
 export function ramp(stops, v, step = false) {

@@ -20,7 +20,7 @@ export const toPx = (lng, lat) => [((lng - FB.lng0) / (FB.lng1 - FB.lng0)) * FW,
 
 // Escales de color (compartides amb l'estudi): src/lib/escales.js. Les etiquetes del mapa i la llegenda fan servir
 // els mateixos colors (fieldColor), perquè quadrin amb el fons.
-import { TSTOP, RSTOP, WSTOP, HSTOP, ramp, fieldColor } from '../lib/escales.js';
+import { TSTOP, RSTOP, WSTOP, HSTOP, NSTOP, NOVASTOP, ramp, fieldColor } from '../lib/escales.js';
 export { ramp, fieldColor };
 
 // Variables amb capa de color. rain: transparent on no ha plogut o no hi ha cap estació a menys de 35 km;
@@ -33,6 +33,9 @@ export const FIELD = {
   gust: { stops: WSTOP, alpha: 0.62 },
   wind: { stops: WSTOP, alpha: 0.62 },
   hr: { stops: HSTOP, alpha: 0.62 },
+  // Neu: el càlcul és a camp-neu.js (segueix el relleu); aquí, només els colors
+  snow: { stops: NSTOP, alpha: 0.82, min: 3, step: true, snow: true },
+  nova: { stops: NOVASTOP, alpha: 0.82, min: 2, step: true, snow: true },
 };
 
 // Màscara de Catalunya (0-255 per punt de la graella) a partir de polígons GeoJSON [[[lng, lat], ...], ...].
@@ -288,7 +291,8 @@ export function computeField(pts, key, { mask, maskHi = null, dem = null, alpha 
 
 // Pinta per classes a HI × la graella: interpolació bilineal del valor (en l'escala d'interpolació) i classificació
 // de cada píxel. Les vores de les classes es comparen ja transformades (log) per no fer cap exponencial per píxel.
-function paintClasses(G, cfg, mask, maskHi, alpha) {
+// at (ox, oy): en lloc de la graella G, el valor de cada píxel (la neu, que segueix el relleu: camp-neu.js)
+export function paintClasses(G, cfg, mask, maskHi, alpha, at = null) {
   const W2 = FW * HI, H2 = FH * HI;
   const raw = new ImageData(W2, H2);
   const web = new ImageData(W2, H2);
@@ -304,9 +308,12 @@ function paintClasses(G, cfg, mask, maskHi, alpha) {
       const x0 = Math.max(0, Math.min(FW - 2, Math.floor(gx)));
       const fx = Math.max(0, Math.min(1, gx - x0));
       const i00 = y0 * FW + x0;
-      const a = G[i00], b = G[i00 + 1], c = G[i00 + FW], d = G[i00 + FW + 1];
+      const a = at ? 0 : G[i00], b = at ? 0 : G[i00 + 1], c = at ? 0 : G[i00 + FW], d = at ? 0 : G[i00 + FW + 1];
       let v;
-      if (a === a && b === b && c === c && d === d) v = (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
+      if (at) {
+        v = at(ox, oy);
+        if (v !== v) continue;
+      } else if (a === a && b === b && c === c && d === d) v = (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
       else {
         // A la vora de la zona calculada: el punt de la graella més proper, si en té
         const near = G[Math.round(gy) * FW + Math.round(gx)];
