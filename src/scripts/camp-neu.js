@@ -69,7 +69,7 @@ export function oddSensors(list) {
 }
 
 // pts: [{ lat, lng, alt, v }]. Retorna { raw, web, alpha } com computeField, o null si no n'hi ha prou estacions altes.
-export function computeSnow(pts, key, { mask, maskHi, dem, alpha = null }) {
+export function computeSnow(pts, key, { mask, maskHi, dem, alpha = null, relief = null }) {
   const cfg = FIELD[key];
   if (!cfg || !mask || !dem || pts.length < 8 || pts.filter((p) => p.alt >= 1800).length < 5) return null;
   const max = Math.max(...pts.map((p) => p.v));
@@ -118,5 +118,5 @@ export function computeSnow(pts, key, { mask, maskHi, dem, alpha = null }) {
     }
     return Math.min(max, Math.max(0, d));
   };
-  return { ...paintClasses(null, cfg, mask, maskHi, alpha ?? cfg.alpha, at), alpha: cfg.alpha, h0, k };
+  return { ...paintClasses(null, cfg, mask, maskHi, alpha ?? cfg.alpha, { at, relief }), alpha: cfg.alpha, h0, k };
 }

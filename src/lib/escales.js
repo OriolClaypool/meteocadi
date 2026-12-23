@@ -6,8 +6,9 @@
 export const TSTOP = [[-10, 91, 33, 182], [-5, 79, 70, 229], [0, 37, 99, 235], [5, 14, 165, 233], [10, 20, 184, 166], [15, 34, 197, 94], [20, 234, 179, 8], [25, 249, 115, 22], [30, 220, 38, 38], [35, 153, 27, 27], [40, 112, 26, 117]];
 // Pluja: la mateixa escala per classes que els mapes de precipitació acumulada del Meteocat (0,1 · 0,5 · 1 · 2 · 5 ·
 // 10 · 20 · 35 · 50 · 65 · 80 · 100 · 150 · 200 mm), més classes en lila cada cop més fosc (250, 300, 350, 400 i
-// 500 mm) per als acumulats grans d'un episodi. Cada valor pren el color de la seva classe, sense degradat.
-// Quines classes es mostren depèn del màxim (rainClasses).
+// 500 mm) per als acumulats grans d'un episodi. Quines classes es mostren depèn del màxim
+// (rainClasses). El 23/12/2026 es va provar una escala pròpia i l'Oriol va preferir aquesta: és la que la gent està
+// acostumada a veure en els mapes d'acumulats.
 export const RSTOP = [[0.1, 150, 255, 250], [0.5, 50, 200, 250], [1, 0, 130, 255], [2, 65, 75, 255], [5, 0, 0, 255], [10, 0, 125, 130], [20, 80, 175, 50],
   [35, 160, 219, 0], [50, 255, 255, 0], [65, 255, 195, 0], [80, 255, 125, 0], [100, 255, 0, 0], [150, 200, 0, 0], [200, 212, 100, 195],
   [250, 182, 76, 182], [300, 150, 55, 165], [350, 122, 40, 140], [400, 95, 30, 115], [500, 62, 16, 82]];
