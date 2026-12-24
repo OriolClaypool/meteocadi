@@ -69,7 +69,7 @@ async function fromAllDay(id) {
 
   // Sèrie cada 15 minuts (per a minigràfics i gràfics de la pàgina de l'estació)
   // rain: el comptador de la consola tal com arriba (per a increments: darrera hora, 24 hores); rainDay: pluja des de mitjanit
-  const series = { t: [], temp: [], wind: [], gust: [], rain: [], rainDay: [], hum: [] };
+  const series = { t: [], temp: [], wind: [], gust: [], dir: [], rain: [], rainDay: [], hum: [] };
   // Una lectura per quart d'hora: la primera amb temperatura vàlida (si un pic s'ha descartat, la següent)
   const slots = new Map();
   obs.forEach((o, i) => {
@@ -83,6 +83,7 @@ async function fromAllDay(id) {
     series.temp.push(tAvg[i]);
     series.wind.push(r1(clean(o.metric.windspeedAvg, LIMITS.wind)));
     series.gust.push(r1(clean(o.metric.windgustHigh, LIMITS.gust)));
+    series.dir.push(clean(o.winddirAvg, LIMITS.dir));
     series.rain.push(r1(clean(o.metric.precipTotal, LIMITS.rain)));
     series.rainDay.push(rainDay[i]);
     series.hum.push(clean(o.humidityAvg, LIMITS.hum));
@@ -147,7 +148,7 @@ async function station(id) {
 const OUTDOOR = ['temp', 'dewpt', 'windchill', 'heatindex', 'wind', 'windAvg', 'gust', 'dir', 'hum', 'rain', 'rainRate', 'max', 'min', 'gustMax'];
 const DROP = {
   rain: { keys: ['rain', 'rainRate'], series: ['rain', 'rainDay'] },
-  wind: { keys: ['wind', 'windAvg', 'gust', 'dir', 'gustMax'], series: ['wind', 'gust'] },
+  wind: { keys: ['wind', 'windAvg', 'gust', 'dir', 'gustMax'], series: ['wind', 'gust', 'dir'] },
   temp: { keys: ['temp', 'dewpt', 'windchill', 'heatindex', 'max', 'min'], series: ['temp'] },
 };
 export function qualityControl(stations) {

@@ -1,0 +1,77 @@
+---
+// Mapa 3D interactiu del Cadí-Moixeró. La pantalla i la lògica són a src/scripts/mapa3d/ (app.js) i el relleu el dibuixa
+// motor.js, el mateix de les pàgines del temps. Les estacions hi surten en un lloc aproximat (src/lib/mapa3d-llocs.json).
+import Base from '../../layouts/Base.astro';
+import { pickDays } from '../../lib/mapa3d.js';
+import llocs from '../../lib/mapa3d-llocs.json';
+
+const days = pickDays();
+const byAlt = [...llocs.stations].sort((a, b) => b.alt - a.alt);
+const mil = (v: number) => String(v).replace(/\B(?=(\d{3})+$)/g, '.');
+---
+<Base
+  title="Mapa 3D del Cadí-Moixeró: temperatura, vent, pluja i neu | Meteocadí"
+  description="Mou-te pel Cadí-Moixeró en 3D i mira la temperatura, el vent, la pluja i la neu de cada estació, en directe i hora a hora, amb la previsió dels dos dies vinents."
+  path="/mapa/3d"
+  card={{ kicker: 'Mapa en 3D', title: 'El Cadí-Moixeró en 3D', sub: 'Temperatura, vent, pluja i neu sobre el relleu, en directe' }}
+  current="mapa"
+>
+  <div id="mapa3d" class="m3" tabindex="0" role="application" aria-label="Mapa 3D. Fletxes per moure’t, més i menys per apropar, Maj i fletxes per girar." data-days={JSON.stringify(days)}>
+    <div class="m3-load"><h1>El Cadí-Moixeró en 3D</h1><p>Carregant el relleu</p><div><i></i></div></div>
+  </div>
+  <noscript><p class="wrap" style="padding-block:24px;">Per veure el mapa 3D cal tenir el JavaScript activat.</p></noscript>
+  <section class="sec m3-foot">
+    <div class="wrap">
+      <h2 class="h2">Les estacions del mapa</h2>
+      <ul>{byAlt.map((s) => (<li><a href={`/estacions/${s.slug}`}>{s.name}</a> <span>{mil(s.alt)} m</span></li>))}</ul>
+      <p>La posició de cada estació és aproximada, a menys d’un quilòmetre de la real. Entre estacions, la temperatura es calcula amb l’altitud del terreny, i en una hora qualsevol sol fallar al voltant d’un grau.</p>
+      <p>Imatge del terreny: Copernicus Sentinel-2, estiu del 2026, i neu del 14 de desembre del 2026 (dades modificades). Relleu: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 i © Airbus Defence and Space GmbH 2014-2018, facilitat per Copernicus (Unió Europea i ESA). Previsió: <a href="https://open-meteo.com/" rel="noopener" target="_blank">Open-Meteo</a> (CC BY 4.0).</p>
+    </div>
+  </section>
+</Base>
+<style is:global>
+  /* La pantalla sencera menys la capçalera, i un tros del que ve a sota perquè es vegi que la pàgina continua */
+  #mapa3d { height: calc(100vh - 89px - 34px); height: calc(100svh - 89px - 34px); min-height: 440px; }
+  #mapa3d .m3-load h1 { font-size: 27px; }
+  @media (max-height: 540px) { #mapa3d { height: calc(100svh - 12px); min-height: 300px; } }
+  .m3-foot { padding: 40px 0 64px; }
+  .m3-foot .h2 { font-size: 26px; letter-spacing: -0.02em; }
+  .m3-foot ul { list-style: none; margin: 18px 0 26px; padding: 0; columns: 4 210px; column-gap: 32px; }
+  .m3-foot li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
+  .m3-foot li span { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .m3-foot p { max-width: 900px; margin-top: 10px; font-size: 14px; line-height: 1.55; color: var(--muted); }
+  .m3-foot p a { text-decoration: underline; }
+</style>
+<script>
+  import '../../scripts/mapa3d/mapa3d.css';
+  import { mount } from '../../scripts/mapa3d/app.js';
+  import { fromDay, fromAra, fromForecast, forecastUrl } from '../../scripts/mapa3d/hores.js';
+  import llocs from '../../lib/mapa3d-llocs.json';
+
+  const el = document.getElementById('mapa3d')!;
+  const stations = llocs.stations;
+  const days: { date: string; name: string; sub: string; layer?: string }[] = JSON.parse(el.dataset.days || '[]');
+  const json = (url: string) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
+
+  // Avui: el que han mesurat les estacions fins ara i, a partir d'aquí, la previsió
+  async function live() {
+    const [ara, fc] = await Promise.all([json('/api/ara').catch(() => null), json(forecastUrl(stations)).catch(() => null)]);
+    const now = Date.now(), past = ara ? fromAra(ara, now) : [], next = fc ? fromForecast(fc, stations, now, 48) : [];
+    return { frames: [...past, ...next], now: past.length ? now : null, at: past.length ? now : next[0]?.t };
+  }
+
+  const wanted = new URLSearchParams(location.search).get('capa') || '';
+  // La neu del satèl·lit és del 14 de desembre: els dies de la tardor surten sense (snow: 'cap')
+  mount(el, {
+    base: '/3d/', stations, places: llocs.places,
+    href: (s: { slug: string }) => `/estacions/${s.slug}`,
+    snowNote: 'Neu vista pel satèl·lit el 14 de desembre del 2026',
+    reliefNote: 'Imatge del satèl·lit, estiu del 2026',
+    sets: [
+      { key: 'ara', name: 'Ara', sub: 'i dos dies més', keep: false, load: live },
+      ...days.map((d) => ({ key: d.date, name: d.name, sub: d.sub, layer: d.layer, snow: d.date < '2026-12-01' ? 'cap' : 'real', load: async () => ({ frames: fromDay(await json(`/mapa/3d/dies/${d.date}.json`)) }) })),
+    ],
+    start: { layer: ['temp', 'vent', 'pluja', 'neu', 'relleu'].includes(wanted) ? wanted : 'temp' },
+    // __mapa3d: per a les proves
+  }).then((a) => { (window as any).__mapa3d = a; });
+</script>

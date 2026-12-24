@@ -1,0 +1,38 @@
+{
+  "stations": [
+    {"id": "IGISCL6", "slug": "tancalaporta", "name": "Tancalaporta", "alt": 2440, "group": "alta", "lat": 42.2818, "lng": 1.7304, "x": 395320, "y": 4681840, "r": 700},
+    {"id": "IGSOL7", "slug": "pedraforca", "name": "Pedraforca", "alt": 2270, "group": "alta", "lat": 42.2383, "lng": 1.7085, "x": 393440, "y": 4677040, "r": 700},
+    {"id": "IGUARD34", "slug": "coll-de-pal", "name": "Coll de Pal", "alt": 2090, "group": "alta", "lat": 42.3023, "lng": 1.9235, "x": 411270, "y": 4683900, "r": 700},
+    {"id": "IBAG67", "slug": "refugi-de-rebost", "name": "Refugi de Rebost", "alt": 1650, "group": "alta", "lat": 42.2818, "lng": 1.8841, "x": 407990, "y": 4681670, "r": 700},
+    {"id": "IGSOL4", "slug": "gosol", "name": "Gósol", "alt": 1450, "group": "vall", "lat": 42.2369, "lng": 1.66, "x": 389440, "y": 4676950, "r": 700},
+    {"id": "ISANTJ138", "slug": "cerdanyola-forcat", "name": "Cerdanyola-Forcat", "alt": 1115, "group": "vall", "lat": 42.2293, "lng": 1.8964, "x": 408930, "y": 4675820, "r": 700},
+    {"id": "ISANTJ53", "slug": "cerdanyola-poble", "name": "Cerdanyola-Poble", "alt": 964, "group": "vall", "lat": 42.2249, "lng": 1.8928, "x": 408630, "y": 4675340, "r": 700},
+    {"id": "ILANOU4", "slug": "la-nou-de-bergueda", "name": "La Nou de Berguedà", "alt": 940, "group": "vall", "lat": 42.1612, "lng": 1.8735, "x": 406940, "y": 4668290, "r": 700},
+    {"id": "IBAG65", "slug": "baga-nord", "name": "Bagà Nord", "alt": 865, "group": "vall", "lat": 42.2596, "lng": 1.8631, "x": 406230, "y": 4679230, "r": 700},
+    {"id": "IBARCELO40", "slug": "la-pobla-de-lillet", "name": "La Pobla de Lillet", "alt": 843, "group": "vall", "lat": 42.2456, "lng": 1.9806, "x": 415900, "y": 4677550, "r": 700},
+    {"id": "IBAG73", "slug": "baga-centre", "name": "Bagà Centre", "alt": 798, "group": "vall", "lat": 42.2491, "lng": 1.8695, "x": 406740, "y": 4678050, "r": 700},
+    {"id": "IBAG72", "slug": "baga-sud", "name": "Bagà Sud", "alt": 770, "group": "vall", "lat": 42.2439, "lng": 1.8692, "x": 406710, "y": 4677480, "r": 700}
+  ],
+  "places": [
+    {"name": "Pedraforca", "alt": 2506, "kind": "cim", "rank": 1, "x": 393013, "y": 4677193},
+    {"name": "Tosa d’Alp", "alt": 2536, "kind": "cim", "rank": 1, "x": 408774, "y": 4685955},
+    {"name": "Comabona", "alt": 2548, "kind": "cim", "rank": 2, "x": 394992, "y": 4682050},
+    {"name": "Penyes Altes", "alt": 2276, "kind": "cim", "rank": 2, "x": 404591, "y": 4684445},
+    {"name": "Puigllançada", "alt": 2409, "kind": "cim", "rank": 2, "x": 412272, "y": 4683667},
+    {"name": "Gallina Pelada", "alt": 2327, "kind": "cim", "rank": 2, "x": 395794, "y": 4671587},
+    {"name": "Moixeró", "alt": 2091, "kind": "cim", "rank": 3, "x": 402908, "y": 4683735},
+    {"name": "Bagà", "alt": 785, "kind": "poble", "rank": 1, "x": 406102, "y": 4678494},
+    {"name": "Guardiola", "alt": 725, "kind": "poble", "rank": 2, "x": 407468, "y": 4676288},
+    {"name": "Gósol", "alt": 1423, "kind": "poble", "rank": 2, "x": 389561, "y": 4677047},
+    {"name": "Saldes", "alt": 1215, "kind": "poble", "rank": 2, "x": 395471, "y": 4675968},
+    {"name": "La Pobla de Lillet", "alt": 843, "kind": "poble", "rank": 2, "x": 415437, "y": 4677454},
+    {"name": "Castellar de n’Hug", "alt": 1395, "kind": "poble", "rank": 2, "x": 419111, "y": 4681886},
+    {"name": "Sant Julià de Cerdanyola", "alt": 964, "kind": "poble", "rank": 3, "x": 408755, "y": 4674983},
+    {"name": "La Nou", "alt": 940, "kind": "poble", "rank": 3, "x": 406988, "y": 4668710},
+    {"name": "Alp", "alt": 1158, "kind": "poble", "rank": 3, "x": 408499, "y": 4692045},
+    {"name": "Puigcerdà", "alt": 1202, "kind": "poble", "rank": 2, "x": 411846, "y": 4698265},
+    {"name": "Berga", "alt": 704, "kind": "poble", "rank": 2, "x": 404550, "y": 4661924},
+    {"name": "Túnel del Cadí, boca sud", "alt": 1175, "kind": "lloc", "rank": 2, "x": 406280, "y": 4683123},
+    {"name": "Túnel del Cadí, boca nord", "alt": 1236, "kind": "lloc", "rank": 3, "x": 404231, "y": 4687626}
+  ]
+}
