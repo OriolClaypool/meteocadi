@@ -33,7 +33,7 @@ export function createCamera(el, motor, { bounds, start, fov = 38, minDist = 150
       let low = -Infinity;
       for (const f of [1, 0.85, 0.7]) {
         const g = motor.altitude(cam.x + (cx - cam.x) * f, cam.y + (cy - cam.y) * f);
-        if (g != null) low = Math.max(low, (g + 120 - z) * EX - Math.sin(pitch * RAD) * cam.dist * f);
+        if (g != null) low = Math.max(low, (g + clamp(cam.dist * 0.08, 75, 120) - z) * EX - Math.sin(pitch * RAD) * cam.dist * f);
       }
       if (low <= 0) break;
       pitch += 1.5;
