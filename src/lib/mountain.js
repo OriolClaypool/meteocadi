@@ -74,26 +74,28 @@ export function parseMountain(json, points) {
   });
 }
 
-// En temps de build, la mateixa petició (p. ex. la pàgina en català i en castellà) es fa un sol cop
+// En temps de build, la mateixa petició (p. ex. la pàgina en català i en castellà) es fa un sol cop.
+// Es desa la resposta d'Open-Meteo i no el resultat: els noms dels punts (label) són de cada idioma.
 const BUILD_CACHE = typeof window === 'undefined' ? new Map() : null;
 
 export async function fetchMountain(points, days = 3, ms = 6000, past = 0) {
-  if (BUILD_CACHE) {
-    const key = mountainUrl(points, days, past);
-    if (!BUILD_CACHE.has(key)) BUILD_CACHE.set(key, fetchMountainNow(points, days, ms, past));
-    return BUILD_CACHE.get(key);
+  const url = mountainUrl(points, days, past);
+  let job = BUILD_CACHE?.get(url);
+  if (!job) {
+    job = fetchJson(url, ms);
+    BUILD_CACHE?.set(url, job);
   }
-  return fetchMountainNow(points, days, ms, past);
+  const json = await job;
+  return json && parseMountain(json, points);
 }
 
-async function fetchMountainNow(points, days, ms, past) {
+async function fetchJson(url, ms) {
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), ms);
-    const r = await fetch(mountainUrl(points, days, past), { signal: ctrl.signal });
+    const r = await fetch(url, { signal: ctrl.signal });
     clearTimeout(timer);
-    if (!r.ok) return null;
-    return parseMountain(await r.json(), points);
+    return r.ok ? await r.json() : null;
   } catch {
     return null;
   }

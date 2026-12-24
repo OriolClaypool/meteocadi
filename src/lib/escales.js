@@ -6,8 +6,9 @@
 export const TSTOP = [[-10, 91, 33, 182], [-5, 79, 70, 229], [0, 37, 99, 235], [5, 14, 165, 233], [10, 20, 184, 166], [15, 34, 197, 94], [20, 234, 179, 8], [25, 249, 115, 22], [30, 220, 38, 38], [35, 153, 27, 27], [40, 112, 26, 117]];
 // Pluja: la mateixa escala per classes que els mapes de precipitació acumulada del Meteocat (0,1 · 0,5 · 1 · 2 · 5 ·
 // 10 · 20 · 35 · 50 · 65 · 80 · 100 · 150 · 200 mm), més classes en lila cada cop més fosc (250, 300, 350, 400 i
-// 500 mm) per als acumulats grans d'un episodi. Cada valor pren el color de la seva classe, sense degradat.
-// Quines classes es mostren depèn del màxim (rainClasses).
+// 500 mm) per als acumulats grans d'un episodi. Quines classes es mostren depèn del màxim
+// (rainClasses). El 23/12/2026 es va provar una escala pròpia i l'Oriol va preferir aquesta: és la que la gent està
+// acostumada a veure en els mapes d'acumulats.
 export const RSTOP = [[0.1, 150, 255, 250], [0.5, 50, 200, 250], [1, 0, 130, 255], [2, 65, 75, 255], [5, 0, 0, 255], [10, 0, 125, 130], [20, 80, 175, 50],
   [35, 160, 219, 0], [50, 255, 255, 0], [65, 255, 195, 0], [80, 255, 125, 0], [100, 255, 0, 0], [150, 200, 0, 0], [200, 212, 100, 195],
   [250, 182, 76, 182], [300, 150, 55, 165], [350, 122, 40, 140], [400, 95, 30, 115], [500, 62, 16, 82]];
@@ -24,6 +25,20 @@ export function rainClasses(max) {
 }
 export const WSTOP = [[0, 203, 213, 225], [10, 14, 165, 233], [20, 20, 184, 166], [30, 132, 204, 22], [40, 234, 179, 8], [55, 249, 115, 22], [70, 220, 38, 38], [90, 153, 27, 27]];
 export const HSTOP = [[20, 234, 179, 8], [30, 191, 219, 254], [50, 96, 165, 250], [70, 59, 130, 246], [85, 37, 99, 235], [100, 30, 64, 175]];
+// Neu (cm): del blau pàl·lid al lila i al magenta fosc, per classes, sense repetir els tons de la pluja. Les mateixes
+// tonalitats per al gruix (NSTOP) i per a la neu nova en 24 hores (NOVASTOP), amb classes més petites. Per sota de la
+// primera classe no es pinta (soroll dels sensors).
+const NEU_RGB = [[205, 224, 255], [165, 196, 252], [124, 160, 245], [93, 120, 232], [88, 80, 210], [108, 48, 184], [138, 30, 160], [156, 18, 122], [122, 10, 80], [80, 4, 48]];
+const neu = (classes) => classes.map((c, i) => [c, ...NEU_RGB[i]]);
+export const NSTOP = neu([3, 10, 20, 35, 50, 75, 100, 150, 200, 300]);
+export const NOVASTOP = neu([2, 5, 10, 15, 20, 30, 40, 50, 75, 100]);
+
+// Classes de la llegenda de la neu: fins a la que queda just per sobre del màxim (com a mínim, sis)
+export function snowClasses(key, max) {
+  const all = SCALES[key].stops.map((s) => s[0]);
+  const i = all.findIndex((c) => c > max);
+  return all.slice(0, i < 0 ? all.length : Math.max(6, i + 1));
+}
 
 // stops i si la variable va per classes (step) o en degradat
 export const SCALES = {
@@ -31,6 +46,8 @@ export const SCALES = {
   rain: { stops: RSTOP, step: true },
   gust: { stops: WSTOP }, wind: { stops: WSTOP },
   hr: { stops: HSTOP },
+  snow: { stops: NSTOP, step: true },
+  nova: { stops: NOVASTOP, step: true },
 };
 
 export function ramp(stops, v, step = false) {

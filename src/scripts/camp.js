@@ -20,7 +20,7 @@ export const toPx = (lng, lat) => [((lng - FB.lng0) / (FB.lng1 - FB.lng0)) * FW,
 
 // Escales de color (compartides amb l'estudi): src/lib/escales.js. Les etiquetes del mapa i la llegenda fan servir
 // els mateixos colors (fieldColor), perquè quadrin amb el fons.
-import { TSTOP, RSTOP, WSTOP, HSTOP, ramp, fieldColor } from '../lib/escales.js';
+import { TSTOP, RSTOP, WSTOP, HSTOP, NSTOP, NOVASTOP, ramp, fieldColor } from '../lib/escales.js';
 export { ramp, fieldColor };
 
 // Variables amb capa de color. rain: transparent on no ha plogut o no hi ha cap estació a menys de 35 km;
@@ -29,10 +29,13 @@ export const FIELD = {
   t: { stops: TSTOP, alpha: 0.66, dem: true },
   tmax: { stops: TSTOP, alpha: 0.66, dem: true },
   tmin: { stops: TSTOP, alpha: 0.66, dem: true },
-  rain: { stops: RSTOP, alpha: 0.7, min: 0.1, maxKm: 35, log: true, step: true },
+  rain: { stops: RSTOP, alpha: 0.94, min: 0.1, maxKm: 35, log: true, step: true },
   gust: { stops: WSTOP, alpha: 0.62 },
   wind: { stops: WSTOP, alpha: 0.62 },
   hr: { stops: HSTOP, alpha: 0.62 },
+  // Neu: el càlcul és a camp-neu.js (segueix el relleu); aquí, només els colors
+  snow: { stops: NSTOP, alpha: 0.94, min: 3, step: true, snow: true },
+  nova: { stops: NOVASTOP, alpha: 0.94, min: 2, step: true, snow: true },
 };
 
 // Màscara de Catalunya (0-255 per punt de la graella) a partir de polígons GeoJSON [[[lng, lat], ...], ...].
@@ -86,6 +89,7 @@ const S2 = 2 * 2;
 // maskHi: la màscara a HI vegades la resolució (comarquesMask(geo, HI)) per a les variables per classes; si no n'hi
 // ha, s'amplia la de la graella.
 // min: per sota d'aquest valor no es pinta (la pluja l'adapta al màxim del mapa, vegeu rainClasses)
+// relief: el relleu ombrejat (loadRelief), només per a les variables per classes
 // Temperatura segons l'altitud (la "tendència" que es treu abans d'interpolar i es torna a sumar amb el relleu):
 // - Un sol gradient, ajustat amb les mateixes estacions, entre -9,8 i -2 °C/km.
 // - O dos trams que s'ajunten a l'alçada h: el de baix pot ser més suau o fins i tot pujar (inversió tèrmica: les
@@ -179,7 +183,7 @@ export function lowSun(date = new Date(), lat = 41.8, lng = 1.6) {
   return el < 5 || (morning && el < 20);
 }
 
-export function computeField(pts, key, { mask, maskHi = null, dem = null, alpha = null, min = null, radar = null, inversion = false }) {
+export function computeField(pts, key, { mask, maskHi = null, dem = null, alpha = null, min = null, radar = null, inversion = false, relief = null }) {
   const cfg = FIELD[key] && min != null ? { ...FIELD[key], min } : FIELD[key];
   if (!cfg || !mask || pts.length < 5) return null;
   const useDem = !!cfg.dem && !!dem;
@@ -282,48 +286,144 @@ export function computeField(pts, key, { mask, maskHi = null, dem = null, alpha 
       web.data[k + 3] = Math.round(inside * (alpha ?? cfg.alpha));
     }
   }
-  if (step) return { ...paintClasses(G, cfg, mask, maskHi, alpha ?? cfg.alpha), useDem, useRadar, radarCorr, radarK, alpha: cfg.alpha };
+  if (step) return { ...paintClasses(G, cfg, mask, maskHi, alpha ?? cfg.alpha, { relief }), useDem, useRadar, radarCorr, radarK, alpha: cfg.alpha };
   return { raw, web, useDem, alpha: cfg.alpha, inversion: trend?.h != null ? { h: trend.h, below: trend.b1 } : null };
 }
 
-// Pinta per classes a HI × la graella: interpolació bilineal del valor (en l'escala d'interpolació) i classificació
-// de cada píxel. Les vores de les classes es comparen ja transformades (log) per no fer cap exponencial per píxel.
-function paintClasses(G, cfg, mask, maskHi, alpha) {
+// Relleu ombrejat de Catalunya (public/relleu-catalunya.webp), a la mateixa graella que les variables per classes
+// (FW × HI per FH × HI, Web Mercator entre els límits FB): gris 128 = pla, més fosc = vessant a l'ombra, més clar = al sol.
+// Fet una sola vegada (23/12/2026) amb les Mapzen Terrain Tiles (z 10), les mateixes de dem-catalunya.json. Torna null si
+// no es pot carregar: el mapa es pinta igual, sense relleu.
+let reliefP = null;
+export function loadRelief() {
+  return (reliefP ||= (async () => {
+    const im = new Image();
+    im.src = '/relleu-catalunya.webp';
+    await im.decode();
+    const w = FW * HI, h = FH * HI;
+    if (im.naturalWidth !== w || im.naturalHeight !== h) return null;
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    c.drawImage(im, 0, 0);
+    const d = c.getImageData(0, 0, w, h).data;
+    const out = new Uint8Array(w * h);
+    for (let i = 0; i < out.length; i++) out[i] = d[i * 4];
+    return out;
+  })().catch(() => null));
+}
+
+// Suavitza la graella de valors (mitjana ponderada 3 × 3, n vegades; amb 3, uns 1 km): treu les taques d'un sol punt que
+// hi deixa el radar i arrodoneix les vores de les franges. No canvia el que diu el mapa: amb els dies 3/11, 12/11 i
+// 17/12/2026, les estacions que cauen a la seva classe passen del 88, 98 i 96 % al 90, 97 i 94 % (amb les mateixes classes).
+function smoothGrid(G, n) {
+  let a = G;
+  for (let k = 0; k < n; k++) {
+    const o = new Float32Array(a.length).fill(NaN);
+    for (let y = 0; y < FH; y++)
+      for (let x = 0; x < FW; x++) {
+        const i = y * FW + x;
+        if (a[i] !== a[i]) continue;
+        let s = 0, w = 0;
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const yy = y + dy, xx = x + dx;
+            if (yy < 0 || xx < 0 || yy >= FH || xx >= FW) continue;
+            const v = a[yy * FW + xx];
+            if (v !== v) continue;
+            const q = (dx ? 1 : 2) * (dy ? 1 : 2);
+            s += v * q;
+            w += q;
+          }
+        o[i] = s / w;
+      }
+    a = o;
+  }
+  return a;
+}
+
+// Pinta per classes a HI × la graella: interpolació bilineal del valor (en l'escala d'interpolació, ja transformada, per
+// no fer cap exponencial per píxel) i classe de cada píxel. Dins de cada classe el color s'acosta una mica al de la
+// següent (MIX: dona volum sense perdre les franges), a la vora entre classes hi va una isolínia fina del mateix to, més
+// fosca, i tot porta l'ombra del relleu si n'hi ha (relief, de loadRelief).
+// at (ox, oy): en lloc de la graella, el valor de cada píxel (la neu, que segueix el relleu: camp-neu.js); no se suavitza.
+// raw (imatges): opac, i on no arriba al mínim, blanc amb el relleu suau; web: amb la transparència i transparent on no
+// arriba al mínim (s'hi veu el mapa de sota).
+const MIX = 0.3; // quant s'acosta el color al de la classe següent
+const LINE_W = 2, LINE_A = 0.5; // gruix (en píxels d'aquesta graella) i força de la isolínia
+const SHADE = 0.45 / 150, SHADE_0 = 0.3 / 150; // força del relleu sobre el color i sobre el blanc (gris 128 = pla)
+export function paintClasses(G0, cfg, mask, maskHi, alpha, { relief = null, at = null } = {}) {
+  const G = at ? null : smoothGrid(G0, 3);
   const W2 = FW * HI, H2 = FH * HI;
   const raw = new ImageData(W2, H2);
   const web = new ImageData(W2, H2);
   const stops = cfg.stops;
+  const n = stops.length;
   const T = stops.map((s) => (cfg.log ? Math.log1p(s[0]) : s[0]));
   const tMin = cfg.min != null ? (cfg.log ? Math.log1p(cfg.min) : cfg.min) : -Infinity;
+  const V = new Float32Array(W2 * H2).fill(NaN);
   for (let oy = 0; oy < H2; oy++) {
     const gy = (oy + 0.5) / HI - 0.5;
     const y0 = Math.max(0, Math.min(FH - 2, Math.floor(gy)));
     const fy = Math.max(0, Math.min(1, gy - y0));
     for (let ox = 0; ox < W2; ox++) {
+      if (at) { V[oy * W2 + ox] = at(ox, oy); continue; }
       const gx = (ox + 0.5) / HI - 0.5;
       const x0 = Math.max(0, Math.min(FW - 2, Math.floor(gx)));
       const fx = Math.max(0, Math.min(1, gx - x0));
       const i00 = y0 * FW + x0;
       const a = G[i00], b = G[i00 + 1], c = G[i00 + FW], d = G[i00 + FW + 1];
-      let v;
-      if (a === a && b === b && c === c && d === d) v = (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
-      else {
-        // A la vora de la zona calculada: el punt de la graella més proper, si en té
-        const near = G[Math.round(gy) * FW + Math.round(gx)];
-        if (near !== near) continue;
-        v = near;
+      // A la vora de la zona calculada: el punt de la graella més proper, si en té
+      V[oy * W2 + ox] = a === a && b === b && c === c && d === d ? (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+        : G[Math.min(FH - 1, Math.round(gy)) * FW + Math.min(FW - 1, Math.round(gx))];
+    }
+  }
+  for (let oy = 0; oy < H2; oy++) {
+    for (let ox = 0; ox < W2; ox++) {
+      const i = oy * W2 + ox, k = i * 4;
+      const v = V[i];
+      const none = v !== v;
+      const inside = maskHi ? maskHi[i] : mask[Math.floor(oy / HI) * FW + Math.floor(ox / HI)];
+      if (none && !inside) continue;
+      const z = relief ? relief[i] - 128 : 0;
+      // Quant canvia el valor d'un píxel al següent: la distància a una isolínia és la diferència de valor dividida per això
+      let g = 1e-7, cov = 0;
+      if (!none) {
+        const l = ox > 0 ? V[i - 1] : v, r = ox + 1 < W2 ? V[i + 1] : v, u = oy > 0 ? V[i - W2] : v, d = oy + 1 < H2 ? V[i + W2] : v;
+        g += Math.hypot((r === r ? r : v) - (l === l ? l : v), (d === d ? d : v) - (u === u ? u : v)) / 2;
+        cov = Math.max(0, Math.min(1, 0.5 + (v - tMin) / g)); // la vora de la primera classe, sense esglaons
       }
-      if (v < tMin) continue;
-      let s = T.length - 1;
-      while (s > 0 && v < T[s]) s--;
-      const col = stops[s];
-      const k = (oy * W2 + ox) * 4;
-      raw.data[k] = web.data[k] = col[1];
-      raw.data[k + 1] = web.data[k + 1] = col[2];
-      raw.data[k + 2] = web.data[k + 2] = col[3];
+      const w0 = Math.min(1, 1 + z * SHADE_0);
+      let R = 250 * w0, Gr = 251 * w0, B = 252 * w0;
+      if (cov > 0) {
+        let s = n - 1;
+        while (s > 0 && v < T[s]) s--;
+        while (s < n - 1 && T[s] < tMin) s++;
+        const c = stops[s], e = stops[Math.min(n - 1, s + 1)];
+        const f = s < n - 1 ? Math.max(0, Math.min(1, (v - T[s]) / (T[s + 1] - T[s]))) * MIX : 0;
+        let cr = c[1] + (e[1] - c[1]) * f, cg = c[2] + (e[2] - c[2]) * f, cb = c[3] + (e[3] - c[3]) * f;
+        const dist = Math.min(Math.abs(v - T[s]), s < n - 1 ? Math.abs(T[s + 1] - v) : Infinity) / g;
+        // Si la franja fa pocs píxels d'ample (pendents forts: neu, vores del radar) no hi ha línia, que ho enfosquiria tot
+        const wide = s < n - 1 ? (T[s + 1] - T[s]) / g : Infinity;
+        const line = LINE_A * Math.max(0, Math.min(1, (wide - 4) / 10));
+        const q = 1 - 0.55 * line * Math.max(0, Math.min(1, LINE_W / 2 + 0.5 - dist));
+        const sh = 1 + z * SHADE;
+        cr *= q; cg *= q; cb *= q;
+        if (sh <= 1) { cr *= sh; cg *= sh; cb *= sh; }
+        else { const h = Math.min(1, (sh - 1) * 0.9); cr += (255 - cr) * h; cg += (255 - cg) * h; cb += (255 - cb) * h; }
+        web.data[k] = cr;
+        web.data[k + 1] = cg;
+        web.data[k + 2] = cb;
+        web.data[k + 3] = Math.round(inside * alpha * cov);
+        R += (cr - R) * cov;
+        Gr += (cg - Gr) * cov;
+        B += (cb - B) * cov;
+      }
+      raw.data[k] = R;
+      raw.data[k + 1] = Gr;
+      raw.data[k + 2] = B;
       raw.data[k + 3] = 255;
-      const inside = maskHi ? maskHi[oy * W2 + ox] : mask[Math.min(FH - 1, Math.floor(oy / HI)) * FW + Math.min(FW - 1, Math.floor(ox / HI))];
-      web.data[k + 3] = Math.round(inside * alpha);
     }
   }
   return { raw, web };

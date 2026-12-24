@@ -26,6 +26,7 @@ const FORMATS = {
 
 const NOTES = {
   dem: "El color és una estimació entre estacions que té en compte l'altitud del terreny.",
+  neu: "El color és una estimació a partir d'una vintena de sensors de neu i de l'altitud del terreny.",
   wind: "El color és una estimació entre estacions i només orientativa: el vent canvia molt d'un lloc a l'altre.",
   plain: 'El color és una estimació entre estacions.',
   radar: "El color és una estimació entre estacions ajustada amb el radar (OPERA d'EUMETNET, CC BY 4.0).",
@@ -165,6 +166,20 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r);
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
+}
+
+// Llegenda de les variables per classes (o.legend.bands: la pluja): una sola barra, sense separacions, i cada número a la
+// vora on comença el seu color (el color de "20" va de 20 mm fins al número següent)
+function bandsBar(ctx, steps, x0, y, sw, h, ty, size) {
+  ctx.save();
+  roundRect(ctx, x0, y, sw * steps.length, h, 4);
+  ctx.clip();
+  steps.forEach((st, i) => { ctx.fillStyle = st.color; ctx.fillRect(x0 + i * sw, y, sw + 1, h); });
+  ctx.restore();
+  font(ctx, 'mono', size);
+  ctx.fillStyle = C.ink2;
+  ctx.textAlign = 'center';
+  steps.forEach((st, i) => ctx.fillText(st.label, x0 + i * sw, ty));
 }
 
 async function loadFonts(f) {
@@ -408,7 +423,7 @@ function drawBody(ctx, o, f, win, windowed, view) {
 
 // o: { format, title: [què, quan i on...] (en parts: vegeu titleLayout), accent, today, when: Date, stations: [{ lat, lng, mc, text, bg, fg }] (per prioritat),
 //      hideOverlap (les que no hi caben no surten, en lloc de sortir com a punt),
-//      comarques (GeoJSON), field: { canvas, bounds, alpha, note } | null, legend: { title, steps: [{ color, label }] },
+//      comarques (GeoJSON), field: { canvas, bounds, alpha, note } | null, legend: { title, bands (per classes: una sola barra), steps: [{ color, label }] },
 //      view: { lat0, lat1, lng0, lng1 } (la zona que es veu al web; si s'hi ha fet zoom, la imatge mostra aquesta zona) }
 export async function renderMapImage(o) {
   if (o.net) return renderNet(o);
@@ -466,7 +481,9 @@ export async function renderMapImage(o) {
   const bar = o.legend.bar; // { colors, ticks: [text] }: barra contínua (radar)
   const steps = o.legend.steps || [];
   const gap = 5, lp = 20;
-  const bw = bar ? Math.min(560, (f.x1 ?? X1) - X0) : steps.length * f.sw + (steps.length - 1) * gap + 2 * lp;
+  const bands = !!o.legend.bands && steps.length > 1;
+  const bsw = bands ? Math.min(f.sw, Math.floor(560 / steps.length)) : 0;
+  const bw = bar ? Math.min(560, (f.x1 ?? X1) - X0) : bands ? steps.length * bsw + 2 * lp : steps.length * f.sw + (steps.length - 1) * gap + 2 * lp;
   const bh = 116;
   const [bx, by] = legendAt ?? (windowed ? [X0, win[3] + 28] : [Math.round(right - bw), Math.round(bottom - bh)]);
   ctx.save();
@@ -504,7 +521,8 @@ export async function renderMapImage(o) {
       ctx.fillText(t, x, by + 88);
     });
   }
-  steps.forEach((st, i) => {
+  if (bands) bandsBar(ctx, steps, bx + lp, by + 52, bsw, 16, by + 88, 15);
+  else steps.forEach((st, i) => {
     const x = bx + lp + i * (f.sw + gap);
     roundRect(ctx, x, by + 52, f.sw, 16, 4);
     ctx.fillStyle = st.color;
@@ -609,9 +627,10 @@ async function renderNet(o) {
   const steps = o.legend?.steps || [];
   if (steps.length) {
     const unit = o.legend.unit ?? o.legend.title.match(/\(([^)]+)\)\s*$/)?.[1] ?? '';
-    const lp = 14, gap = 4, bh = 62;
+    const bands = !!o.legend.bands && steps.length > 1;
+    const lp = 14, gap = bands ? 0 : 4, bh = 62;
     font(ctx, 'mono', 15);
-    const uw = unit ? Math.ceil(ctx.measureText(unit).width) + 12 : 0;
+    const uw = unit ? Math.ceil(ctx.measureText(unit).width) + (bands ? 20 : 12) : 0;
     const sw = Math.min(f.sw, Math.floor(((win[2] - win[0]) * 0.62 - 2 * lp - uw) / steps.length) - gap);
     const bw = 2 * lp + uw + steps.length * (sw + gap) - gap;
     const bx = Math.round((windowed ? win[2] - 18 : right) - bw);
@@ -635,7 +654,8 @@ async function renderNet(o) {
       ctx.textAlign = 'left';
       ctx.fillText(unit, bx + lp, by + 21);
     }
-    steps.forEach((st, i) => {
+    if (bands) bandsBar(ctx, steps, bx + lp + uw, by + 14, sw, 16, by + 46, sw < 34 ? 13 : 14);
+    else steps.forEach((st, i) => {
       const x = bx + lp + uw + i * (sw + gap);
       roundRect(ctx, x, by + 14, sw, 14, 4);
       ctx.fillStyle = st.color;
