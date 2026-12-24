@@ -28,6 +28,8 @@
 .m3-lab > i::after { content: ''; position: absolute; left: -3px; bottom: -4px; width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgb(9 19 33 / 0.5); }
 .is-far .is-st:not(.is-sel) .n { display: none; }
 .is-far .is-st:not(.is-sel) b { border-radius: 7px; }
+.is-far:is([data-layer='relleu'], [data-layer='neu']) .is-st:not(.is-sel) .n { display: block; }
+.is-far:is([data-layer='relleu'], [data-layer='neu']) .is-st:not(.is-sel) b { display: none; }
 .m3 .is-st.is-sel { background: #fff; color: #0c1828; z-index: 3; box-shadow: 0 4px 18px rgb(9 19 33 / 0.45); }
 .m3 .is-st.is-dot { width: 16px; height: 16px; margin-top: 8px; background: none; }
 .is-st.is-dot > :is(.n, b) { display: none !important; }

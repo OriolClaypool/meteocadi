@@ -66,12 +66,12 @@ const mil = (v: number) => String(v).replace(/\B(?=(\d{3})+$)/g, '.');
     base: '/3d/', stations, places: llocs.places,
     href: (s: { slug: string }) => `/estacions/${s.slug}`,
     snowNote: 'Neu vista pel satèl·lit el 14 de desembre del 2026',
-    reliefNote: 'Imatge del satèl·lit, estiu del 2026',
+    reliefNote: 'Vista de satèl·lit, amb la neu del 14 de desembre',
     sets: [
       { key: 'ara', name: 'Ara', sub: 'i dos dies més', keep: false, load: live },
       ...days.map((d) => ({ key: d.date, name: d.name, sub: d.sub, layer: d.layer, snow: d.date < '2026-12-01' ? 'cap' : 'real', load: async () => ({ frames: fromDay(await json(`/mapa/3d/dies/${d.date}.json`)) }) })),
     ],
-    start: { layer: ['temp', 'vent', 'pluja', 'neu', 'relleu'].includes(wanted) ? wanted : 'temp' },
+    start: { layer: ['temp', 'vent', 'pluja', 'neu'].includes(wanted) ? wanted : 'relleu' },
     // __mapa3d: per a les proves
   }).then((a) => { (window as any).__mapa3d = a; });
 </script>

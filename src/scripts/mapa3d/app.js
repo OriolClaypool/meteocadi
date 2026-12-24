@@ -32,11 +32,11 @@ const ICO = {
 const ico = (k, fill) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"'}><path d="${ICO[k]}"/></svg>`;
 
 const LAYERS = [
+  { key: 'relleu', name: 'Relleu' }, // la vista d'entrada (Oriol, 24/12/2026)
   { key: 'temp', name: 'Temperatura' },
   { key: 'vent', name: 'Vent' },
   { key: 'pluja', name: 'Pluja' },
   { key: 'neu', name: 'Neu' },
-  { key: 'relleu', name: 'Relleu' },
 ];
 
 // root: on es munta. opts: { base, stations, places, views, sets: [{ key, name, sub, load() → { frames, stations?, now?,
@@ -81,7 +81,7 @@ export async function mount(root, opts) {
   fc.width = GW; fc.height = GH;
   const fx = fc.getContext('2d'), img = fx.createImageData(GW, GH);
 
-  let set = null, cur = null, T = 0, layer = opts.start?.layer || 'temp', sel = null, spot = null, playing = false, tour = 0;
+  let set = null, cur = null, T = 0, layer = opts.start?.layer || 'relleu', sel = null, spot = null, playing = false, tour = 0;
   let cota = 1600, snowMode = 'real', dirty = true, fieldAt = -1;
   const list = () => set?.stations || stations;
   const place = (s) => cur?.st?.[s.id] || {};
@@ -204,11 +204,11 @@ export async function mount(root, opts) {
   const maxOf = (k) => { let m = null; for (const s of list()) { const v = place(s)[k]; if (v != null && (!m || v > m.v)) m = { s, v }; } return m; };
   const minOf = (k) => { let m = null; for (const s of list()) { const v = place(s)[k]; if (v != null && (!m || v < m.v)) m = { s, v }; } return m; };
 
-  // El sol de cada hora. Amb les capes de color, de nit no es veuria res: la llum no baixa de la d'un matí d'hivern i
+  // El sol de cada hora. Amb el relleu i les capes de color, de nit no es veuria res: la llum no baixa de la d'un matí d'hivern i
   // només s'enfosqueix una mica.
   function light() {
     const s = motor.sol(new Date(cur.t));
-    if (layer === 'vent' || layer === 'relleu') return { sol: s, exposure: 1 };
+    if (layer === 'vent') return { sol: s, exposure: 1 };
     return { sol: { az: 180 + 55 * Math.sin(((s.az - 180) * Math.PI) / 180), alt: Math.max(20, s.alt) }, exposure: 0.8 + 0.2 * clamp((s.alt + 6) / 12, 0, 1) };
   }
 
@@ -258,7 +258,7 @@ export async function mount(root, opts) {
     } else if (layer === 'vent') { const a = maxOf('g'); if (a) s = a.v < 8 ? 'Vent en calma a tota la xarxa' : `Ratxa més forta: ${Math.round(a.v)} km/h ${a_(a.s.name)}`; }
     else if (layer === 'pluja') { const a = maxOf('a'); s = !a || a.v < 0.1 ? 'Sense pluja a cap estació' : `${num(a.v)} mm ${cur.fc || set.fc ? 'previstos' : ''} des de mitjanit ${a_(a.s.name)}`.replace('  ', ' '); if (set.fc && (!a || a.v < 0.1)) s = 'Cap pluja prevista'; }
     else if (layer === 'neu') s = snowMode === 'cota' ? `Així es veuria amb neu a partir de ${mil(cota)} m` : wet() && snowLine() < 2500 ? `Neva a partir d’uns ${mil(Math.round(snowLine() / 100) * 100)} m, segons la temperatura` : opts.snowNote || '';
-    else s = opts.reliefNote || '';
+    else s = (set.snow === 'cap' ? '' : opts.reliefNote) || '';
     if (say.textContent !== s) say.textContent = s;
   }
 
@@ -511,6 +511,7 @@ ${none ? '<p class="m3-off">Sense dades en aquesta hora</p>' : `<strong style="c
     layer = k;
     legKey = '';
     root.dataset.layer = k;
+    for (const e of els.values()) e.w = 0;
     for (const b of root.querySelectorAll('[data-l]')) b.setAttribute('aria-pressed', b.dataset.l === k);
   }
   function setLayer(k) {
