@@ -10,7 +10,7 @@
 .m3-labs { overflow: hidden; }
 .m3-top { position: absolute; z-index: 4; inset: 0 0 auto; padding: 16px 20px 44px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px 24px; background: linear-gradient(rgb(9 19 33 / 0.62), rgb(9 19 33 / 0)); pointer-events: none; cursor: default; }
 .m3-top > * { pointer-events: auto; }
-.m3-h { pointer-events: none; text-shadow: 0 1px 10px rgb(9 19 33 / 0.6); }
+.m3-h { min-width: 0; pointer-events: none; text-shadow: 0 1px 10px rgb(9 19 33 / 0.6); }
 .m3 h1, .m3 h2, .m3 strong, .m3-now b { font-family: var(--f-head, 'Schibsted Grotesk Variable', system-ui, sans-serif); }
 .m3 h1 { margin: 0; font-size: 25px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.15; }
 .m3-say { margin: 4px 0 0; font-size: 16px; }
@@ -18,8 +18,10 @@
 .m3 .m3-key { display: flex; align-items: center; gap: 7px; min-height: 34px; padding: 4px 6px; border-radius: 7px; font-size: 13.5px; text-align: left; text-shadow: inherit; pointer-events: auto; }
 .m3-key svg { flex: none; }
 .m3-key[aria-pressed='false'] { color: var(--t2); }
-.m3-vs { display: flex; gap: 2px; padding: 3px; background: var(--n); border-radius: 10px; text-shadow: none; pointer-events: auto; }
-.m3-vs button { height: 34px; padding: 0 12px; border-radius: 7px; font-size: 14px; font-weight: 500; }
+/* Si no hi caben totes les zones, la fila es desplaça */
+.m3-vs { display: flex; gap: 2px; min-width: 0; padding: 3px; overflow-x: auto; scrollbar-width: none; background: var(--n); border-radius: 10px; text-shadow: none; pointer-events: auto; }
+.m3-vs::-webkit-scrollbar { display: none; }
+.m3-vs button { flex: none; height: 34px; padding: 0 12px; border-radius: 7px; font-size: 14px; font-weight: 500; }
 .m3-vs button:hover { background: #ffffff1f; }
 .m3-lay { display: flex; gap: 2px; padding: 4px; background: var(--n); border-radius: 12px; }
 .m3-lay button { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 11px; border-radius: 9px; font-weight: 500; color: var(--t2); }
@@ -121,6 +123,9 @@
 .m3-load div { width: 220px; height: 4px; background: #ffffff26; border-radius: 2px; overflow: hidden; }
 .m3-load i { display: block; width: 0; height: 100%; background: #fff; transition: width 0.3s; }
 
+@media (min-width: 1021px) and (max-width: 1340px) {
+  .m3-key .ll { display: none; }
+}
 @media (max-width: 1020px) {
   .m3-top { flex-direction: column; align-items: stretch; padding: 12px 14px 34px; gap: 10px; }
   .m3-lay { align-self: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
@@ -132,7 +137,7 @@
   .m3-fil { margin-top: 5px; justify-content: space-between; }
   .m3-vs { padding: 2px; }
   .m3-vs button { height: 32px; padding: 0 9px; font-size: 13px; }
-  .m3 .m3-key { font-size: 12.5px; white-space: nowrap; }
+  .m3 .m3-key { flex: none; font-size: 12.5px; white-space: nowrap; }
   .m3-key .ll { display: none; }
   .m3-lay { align-self: stretch; justify-content: space-between; }
   .m3-lay button { flex: 1 0 auto; flex-direction: column; justify-content: center; gap: 1px; height: 48px; padding: 0 6px; font-size: 12px; }
@@ -160,7 +165,7 @@
   .m3-fil { margin-top: 3px; }
   .m3-vs { padding: 2px; }
   .m3-vs button { height: 28px; padding: 0 9px; font-size: 13px; }
-  .m3 .m3-key { font-size: 12px; min-height: 28px; padding-block: 0; }
+  .m3 .m3-key { flex: none; font-size: 12px; min-height: 28px; padding-block: 0; }
   .m3-key .ll { display: none; }
   .m3-lay { align-self: flex-start; flex: none; }
   .m3-lay button { flex: none; flex-direction: row; gap: 6px; height: 40px; padding: 0 9px; font-size: 13px; }

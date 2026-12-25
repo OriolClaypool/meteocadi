@@ -137,14 +137,16 @@ void main(){vec3 d=normalize(uR*vec3(q*uTan,-1.));vec3 c=skyBase(d);
   k=mix(k,1.,smoothstep(.85,1.,uCloud)*.8);c=mix(c,cc,k*smoothstep(.0,.14,d.z)*.94);}
  float st=(1.-uDay)*(1.-uCloud);if(st>.35&&d.z>.03){vec2 e=d.xy/(d.z+.4)*150.;vec2 g=floor(e);float s=h21(g);c+=vec3(.8,.9,1.)*step(.985,s)*(1.-smoothstep(.05,.32,length(fract(e)-.5)))*(st-.35)*.42*h21(g+3.)*smoothstep(.03,.25,d.z);}
  c*=uExp;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);o=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1);}`;
-// ombres: es marxa pel relleu cap al sol
+// ombres: es marxa pel relleu cap al sol, fins que el raig passa per sobre del cim més alt (l'Aneto, 3.404 m)
 const FSH = `#version 300 es
 precision highp float;precision highp sampler2D;in vec2 q;out vec4 o;uniform sampler2D uH;uniform vec2 uCell;uniform vec3 uSun;uniform ivec2 uN;uniform float uEx;
-uniform sampler2D uH2;uniform vec4 uB1,uB2;uniform ivec2 uN2;uniform float uFb;
-float H2(vec2 g){vec2 u=vec2(mix(uB1.x,uB1.z,g.x/float(uN.x-1)),mix(uB1.w,uB1.y,g.y/float(uN.y-1)));u=vec2(u.x-uB2.x,uB2.w-u.y)/(uB2.zw-uB2.xy);if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return -1e4;u*=vec2(uN2-1);vec2 f=fract(u);ivec2 i=ivec2(floor(u)),m=uN2-1;return mix(mix(texelFetch(uH2,min(i,m),0).r,texelFetch(uH2,min(i+ivec2(1,0),m),0).r,f.x),mix(texelFetch(uH2,min(i+ivec2(0,1),m),0).r,texelFetch(uH2,min(i+1,m),0).r,f.x),f.y);}
+uniform sampler2D uH2,uH3;uniform vec4 uB1,uB2,uB3;uniform ivec2 uN2,uN3;uniform float uFb;
+float Hr(sampler2D h,vec4 b,ivec2 n,vec2 p){vec2 u=vec2(p.x-b.x,b.w-p.y)/(b.zw-b.xy);if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return -1e4;u*=vec2(n-1);vec2 f=fract(u);ivec2 i=ivec2(floor(u)),m=n-1;return mix(mix(texelFetch(h,min(i,m),0).r,texelFetch(h,min(i+ivec2(1,0),m),0).r,f.x),mix(texelFetch(h,min(i+ivec2(0,1),m),0).r,texelFetch(h,min(i+1,m),0).r,f.x),f.y);}
+// fora del tros: l'entorn i, més enllà, l'horitzó (si ja hi és)
+float H2(vec2 g){vec2 p=vec2(mix(uB1.x,uB1.z,g.x/float(uN.x-1)),mix(uB1.w,uB1.y,g.y/float(uN.y-1)));float r=Hr(uH2,uB2,uN2,p);return r<-9e3&&uFb>1.5?Hr(uH3,uB3,uN3,p):r;}
 float H(vec2 g){vec2 f=fract(g);ivec2 i=ivec2(floor(g)),m=uN-1;return mix(mix(texelFetch(uH,clamp(i,ivec2(0),m),0).r,texelFetch(uH,clamp(i+ivec2(1,0),ivec2(0),m),0).r,f.x),mix(texelFetch(uH,clamp(i+ivec2(0,1),ivec2(0),m),0).r,texelFetch(uH,clamp(i+1,ivec2(0),m),0).r,f.x),f.y);}
 void main(){vec2 u=q*.5+.5;vec2 g=u*vec2(uN-1);float z=H(g)*uEx+6.;float l=length(uSun.xy);vec2 d=uSun.xy/l;float sl=uSun.z/l;float s=1.;float t=uCell.x*.9;
- for(int i=0;i<70;i++){vec2 p=g+vec2(d.x,-d.y)*t/uCell;if(p.x<0.||p.y<0.||p.x>float(uN.x-1)||p.y>float(uN.y-1)){if(uFb<.5)break;float r=z+sl*t-H2(p)*uEx;s=min(s,.5+r/(t*.035+12.));if(s<=0.)break;t*=1.09;t+=uCell.x*.35;continue;}float r=z+sl*t-H(p)*uEx;s=min(s,.5+r/(t*.035+4.));if(s<=0.)break;t*=1.065;t+=uCell.x*.35;}
+ for(int i=0;i<70;i++){if(z+sl*t>3420.*uEx+.0175*t+6.)break;vec2 p=g+vec2(d.x,-d.y)*t/uCell;if(p.x<0.||p.y<0.||p.x>float(uN.x-1)||p.y>float(uN.y-1)){if(uFb<.5)break;float r=z+sl*t-H2(p)*uEx;s=min(s,.5+r/(t*.035+12.));if(s<=0.)break;t*=1.09;t+=uCell.x*.35;continue;}float r=z+sl*t-H(p)*uEx;s=min(s,.5+r/(t*.035+4.));if(s<=0.)break;t*=1.065;t+=uCell.x*.35;}
  o=vec4(clamp(s,0.,1.));}`;
 // segments (vent, pluja i neu): cintes d'amplada constant en píxels
 const VW = `#version 300 es
@@ -257,8 +259,8 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
     let ze = m([.045, .135, .40], [.12, .19, .38], low), hz = m([.33, .52, .80], [.86, .66, .52], low * low * .8); const g = [.42, .47, .54]; ze = m(ze, g.map((x) => x * .82), c * .8); hz = m(hz, [.62, .67, .73], c * .8); const pl = 1 - .42 * clamp(st.rain, 0, 1) * (st.snowLine > 1500 ? 1 : .35); ze = ze.map((x) => x * pl); hz = hz.map((x) => x * pl);
     const nz = [.006, .011, .030], nh = [.022, .034, .066]; const ll = clamp((-a - 4) / 6, 0, 1); if (ll) for (let i = 0; i < 3; i++) sun[i] += [.034, .046, .078][i] * ll * (1 - c * .6); return { day, sun, ze: m(nz, ze, day), hz: m(nh, hz, day) }; };
   const sunV = () => { const r = Math.PI / 180, nit = st.sol.alt < -4, a = (nit ? 118 : st.sol.az) * r, h = (nit ? 38 : Math.max(st.sol.alt, 1.2)) * r; return [Math.sin(a) * Math.cos(h), Math.cos(a) * Math.cos(h), Math.sin(h)]; };
-  function ombres(L = [core, ring]) { const s = sunV(); gl.useProgram(pSh.p); gl.bindVertexArray(vao0); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.uniform3fv(pSh.u.uSun, s); gl.uniform1f(pSh.u.uEx, EX); gl.uniform1i(pSh.u.uH, 0); gl.uniform1i(pSh.u.uH2, 1); gl.uniform4fv(pSh.u.uB2, ring.box); gl.uniform2i(pSh.u.uN2, ...ring.n); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ring.hT); gl.activeTexture(gl.TEXTURE0);
-    for (const g of L) { g.sV = shV; gl.uniform1f(pSh.u.uFb, g === core || g.ring ? 0 : 1); gl.uniform4fv(pSh.u.uB1, g.box); gl.bindFramebuffer(gl.FRAMEBUFFER, g.fb); gl.viewport(0, 0, g.n[0], g.n[1]); gl.bindTexture(gl.TEXTURE_2D, g.hT); gl.uniform2f(pSh.u.uCell, g.cx, g.cy); gl.uniform2i(pSh.u.uN, g.n[0], g.n[1]); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+  function ombres(L = [core, ring]) { const s = sunV(); gl.useProgram(pSh.p); gl.bindVertexArray(vao0); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.uniform3fv(pSh.u.uSun, s); gl.uniform1f(pSh.u.uEx, EX); gl.uniform1i(pSh.u.uH, 0); gl.uniform4fv(pSh.u.uB2, ring.box); gl.uniform2i(pSh.u.uN2, ...ring.n); const hg = hor?.g; bind(1, pSh.u.uH2, ring.hT); bind(2, pSh.u.uH3, (hg || ring).hT); if (hg) { gl.uniform4fv(pSh.u.uB3, hg.box); gl.uniform2i(pSh.u.uN3, ...hg.n); } gl.activeTexture(gl.TEXTURE0);
+    for (const g of L) { g.sV = shV; gl.uniform1f(pSh.u.uFb, g.ring ? 0 : hg ? 2 : 1); gl.uniform4fv(pSh.u.uB1, g.box); gl.bindFramebuffer(gl.FRAMEBUFFER, g.fb); gl.viewport(0, 0, g.n[0], g.n[1]); gl.bindTexture(gl.TEXTURE_2D, g.hT); gl.uniform2f(pSh.u.uCell, g.cx, g.cy); gl.uniform2i(pSh.u.uN, g.n[0], g.n[1]); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
   const bind = (u, l, t) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(l, u); };
   const skyU = (p, L, s) => { gl.uniform3fv(p.u.uSun, s); gl.uniform3fv(p.u.uSunC, L.sun); gl.uniform3fv(p.u.uHz, L.hz); gl.uniform3fv(p.u.uZe, L.ze); gl.uniform1f(p.u.uDay, L.day); gl.uniform1f(p.u.uCloud, st.clouds); gl.uniform1f(p.u.uT, T); };
   function wind(x, y) { const w = st.wind; if (!w) return null; if (w.u) { const [a, b, c, d] = w.bbox, i = clamp(Math.round((x - a) / (c - a) * (w.w - 1)), 0, w.w - 1), j = clamp(Math.round((d - y) / (d - b) * (w.h - 1)), 0, w.h - 1), k = j * w.w + i; return [w.u[k], w.v[k]]; } const r = w.dir * Math.PI / 180; return [-Math.sin(r) * w.speed, -Math.cos(r) * w.speed]; }
@@ -318,13 +320,15 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
   // Fins que un tros no fa falta, hi ha l'entorn (40 m per píxel); llavors se'n demanen el relleu de 30 m, la imatge i la màscara,
   // primer dels més propers. L'horitzó (tot el Pirineu, més groller) es demana amb el primer tros. Si res falla, es queda el que hi havia.
   async function porten(noms) { const [h, a, k] = await Promise.all(noms.map(async (n) => { const r = await fetch(n); if (!r.ok) throw new Error(n); return r.blob(); })), o = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }; return Promise.all([h.arrayBuffer(), createImageBitmap(a, o), createImageBitmap(k, o)]); }
-  function ocupa() { zon.ocu.fill(null); const o = new Uint8Array(zon.w * zon.h); for (const t of zon.tros) if (t.g) for (let r = 0; r < t.h; r++) for (let c = 0; c < t.w; c++) { const k = (t.r - zon.o[1] + r) * zon.w + t.c - zon.o[0] + c; zon.ocu[k] = t.g; if (t.g.f >= 1) o[k] = 255; }
+  // Quins blocs tenen terreny propi: allà no es dibuixa l'entorn. La zona central també hi és, perquè no en quedi una ratlla a la unió.
+  const CENTRE = { c: 0, r: 0, w: Math.round((CORE[2] - CORE[0]) / BW), h: Math.round((CORE[3] - CORE[1]) / BH), g: null };
+  function ocupa() { zon.ocu.fill(null); const o = new Uint8Array(zon.w * zon.h); for (const t of [CENTRE, ...zon.tros]) if (t.g || t === CENTRE) for (let r = 0; r < t.h; r++) for (let c = 0; c < t.w; c++) { const k = (t.r - zon.o[1] + r) * zon.w + t.c - zon.o[0] + c; zon.ocu[k] = t.g; if (t === CENTRE || t.g.f >= 1) o[k] = 255; }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, oT); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, zon.w, zon.h, 0, gl.RED, gl.UNSIGNED_BYTE, o); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); }
   function llenca(g) { g.mort = true; for (const k of ['hT', 'nT', 'aT', 'kT', 'sT']) gl.deleteTexture(g[k]); gl.deleteFramebuffer(g.fb); if (!det) return; for (const p of det.cua) if (p.c.g === g) p.ac.abort(); det.tex = det.tex.filter((p) => p.c.g !== g || gl.deleteTexture(p.t)); for (const c of g.ch) if (c.zT) { gl.deleteTexture(c.zT); gl.deleteTexture(c.nT); } det.tros = det.tros.filter((c) => c.g !== g); }
   async function carrega(t, noms, n, b, ring) {
     t.st = 1; const Z = zon; Z.vol++;
     try { const [h, a, k] = await porten(noms); if (dead || zon !== Z) return; const z = await altituds(h, n); if (dead || zon !== Z) return;
-      const g = mk(z, n, b, im(a), im(k), ring, t.c, t.r); g.tx = [1 / a.width, 1 / a.height]; g.mpp = (b[2] - b[0]) * g.tx[0]; a.close(); k.close(); g.f = 0; g.t0 = performance.now(); t.g = g; t.st = 3; if (!ring) { ocupa(); if (det) det.tros.push(...g.idx); }
+      const g = mk(z, n, b, im(a), im(k), ring, t.c, t.r); g.tx = [1 / a.width, 1 / a.height]; g.mpp = (b[2] - b[0]) * g.tx[0]; a.close(); k.close(); g.f = 0; g.t0 = performance.now(); t.g = g; t.st = 3; if (!ring) { ocupa(); if (det) det.tros.push(...g.idx); } else for (const q of Z.tros) if (q.g && q.g.sV > 0) q.g.sV = 0;
     } catch { t.st = -1; t.t1 = performance.now(); } finally { Z.vol--; if (zon === Z && !dead) Z.canvi?.(); }
   }
   // De lluny, un tros arriba amb la imatge petita; quan s'hi acosten, la gran la substitueix
@@ -336,13 +340,13 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
   function zones(pl) {
     const Z = zon, now = performance.now(), q = 2 * V.tan[1] / H * Math.max(1, Math.min(devicePixelRatio || 1, QL.dpr) / 1.5), vull = []; Z.im++; let mou = false, ple = false;
     // Si es mira la zona central, només els que serien borrosos de debò: el que hi ha al fons no val prou per fer-lo baixar
-    const k2 = cam.x > CORE[0] && cam.x < CORE[2] && cam.y > CORE[1] && cam.y < CORE[3] ? 2 : 1.4;
+    const k2 = cam.x > CORE[0] && cam.x < CORE[2] && cam.y > CORE[1] && cam.y < CORE[3] ? 2.8 : 1.4;
     const u = (n) => Z.url(n), k = Z.lleuger || QL.t !== 'alta' ? 'm' : 'a', grossa = (d) => d * q * 1.1 < 15.2; // la imatge petita té 15,2 m per píxel: més a prop, cal la gran
     for (const t of [...Z.tros, hor]) { if (t.st === -1 && now - t.t1 > 3e4) t.st = 0; if (t.g && t.g.f < 1) { t.g.f = still ? 1 : clamp((now - t.g.t0) / 500, 0, 1); mou = true; if (t.g.f >= 1) ple = true; } }
     if (ple) ocupa();
-    for (const t of Z.tros) { if (fora(pl, t.a, t.b)) continue; const d = lluny(t.a, t.b); if (ring.mpp < d * q * k2 || d > 45000) continue; t.us = Z.im; if (t.st < 3 || (t.k === 'm' && k === 'a' && grossa(d))) vull.push([d, t]); }
-    vull.sort((a, b) => a[0] - b[0]); for (const [d, t] of vull) { if (Z.vol >= 2) break; const n = `${t.c}_${t.r}`; if (t.st === 3) { if (!(now - t.t1 < 3e4)) afina(t, u(`${n}-a.webp`)); } else if (t.st === 0) carrega(t, [u(`${n}.bin`), u(`${n}-${t.k = grossa(d) ? k : 'm'}.webp`), u(`${n}-k.webp`)], [t.w * Q + 1, t.h * Q + 1], [CORE[0] + t.c * BW, CORE[3] - (t.r + t.h) * BH, CORE[0] + (t.c + t.w) * BW, CORE[3] - t.r * BH], 0); }
-    if (hor.st === 0 && Z.vol < 2 && Z.tros.some((t) => t.g)) carrega(hor, ['horitzo.bin', `horitzo-${k}.webp`, 'horitzo-k.webp'].map(u), hor.n, hor.box, 1);
+    if (!Z.atura?.()) for (const t of Z.tros) { if (fora(pl, t.a, t.b)) continue; const d = lluny(t.a, t.b); if (ring.mpp < d * q * k2 || d > 45000) continue; t.us = Z.im; if (t.st < 3 || (t.k === 'm' && k === 'a' && grossa(d))) vull.push([d, t]); }
+    vull.sort((a, b) => a[0] - b[0]); for (const [d, t] of vull) { if (Z.vol >= 2) break; const n = `${t.d || ''}${t.c}_${t.r}`; if (t.st === 3) { if (!(now - t.t1 < 3e4)) afina(t, u(`${n}-a.webp`)); } else if (t.st === 0) carrega(t, [u(`${n}.bin`), u(`${n}-${t.k = grossa(d) ? k : 'm'}.webp`), u(`${n}-k.webp`)], [t.w * Q + 1, t.h * Q + 1], [CORE[0] + t.c * BW, CORE[3] - (t.r + t.h) * BH, CORE[0] + (t.c + t.w) * BW, CORE[3] - t.r * BH], 0); }
+    if (hor.st === 0 && Z.vol < 2 && Z.tros.some((t) => t.g)) carrega(hor, ['horitzo.bin', `horitzo-${k}.webp`, 'horitzo-k.webp'].map((n) => u((hor.d || '') + n)), hor.n, hor.box, 1);
     // Els trossos que fa més estona que no es miren deixen lloc als nous
     const c = Z.tros.filter((t) => t.g); if (c.length > Z.max) { c.sort((a, b) => a.us - b.us); let n = c.length - Z.max; for (const t of c) { if (!n || t.us === Z.im) break; llenca(t.g); t.g = null; t.st = 0; n--; ple = true; } if (ple) ocupa(); }
     Z.falten = Z.vol + vull.filter((v) => v[1].st >= 0 && v[1].st < 3).length; if (mou) Z.canvi?.();
@@ -410,9 +414,9 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
     // canvi() avisa que cal tornar a dibuixar. detall(null) ho treu
     detall(o) { if (det) { for (const p of det.cua) p.ac.abort(); for (const p of det.tex) gl.deleteTexture(p.t); for (const c of det.tros) { if (c.zT) { gl.deleteTexture(c.zT); gl.deleteTexture(c.nT); } c.zs = c.zp = c.zT = c.nT = c.arrel = null; } } det = null;
       if (o) { const tros = core.idx.slice(); for (const t of zon?.tros || []) if (t.g) tros.push(...t.g.idx); const fluix = qualitat === 'baixa'; det = { px: fluix ? 640 : 1024, nivells: 3, max: fluix ? 26 : 48, trossos: fluix ? 16 : 40, alhora: fluix ? 4 : 6, abast: 10000, ...o, tros, tex: [], cua: [], vol: 0, mal: 0, im: 0, falten: 0 }; } return m; },
-    // Zones de fora de la central. trossos: [{ c, r, w, h }] en blocs; url(nom) → adreça; horitzo: { n, box }; canvi() avisa que cal tornar a
-    // dibuixar; lleuger: les imatges petites
-    zones(o) { if (zon || !o) return m; const c0 = Math.min(...o.trossos.map((t) => t.c)), r0 = Math.min(...o.trossos.map((t) => t.r)), w = Math.max(...o.trossos.map((t) => t.c + t.w)) - c0, h = Math.max(...o.trossos.map((t) => t.r + t.h)) - r0;
+    // Zones de fora de la central. trossos: [{ c, r, w, h, d }] en blocs (d, la carpeta); url(nom) → adreça; horitzo: { n, box, d }; canvi() avisa que cal tornar a
+    // dibuixar; atura(), si torna cert, no en demana cap de nou; lleuger: les imatges petites
+    zones(o) { if (zon || !o) return m; const tot = [...o.trossos, CENTRE], c0 = Math.min(...tot.map((t) => t.c)), r0 = Math.min(...tot.map((t) => t.r)), w = Math.max(...tot.map((t) => t.c + t.w)) - c0, h = Math.max(...tot.map((t) => t.r + t.h)) - r0;
       const X = CORE[0] - O[0], Y = CORE[3] - O[1]; zon = { ...o, o: [c0, r0], w, h, ocu: new Array(w * h).fill(null), vol: 0, im: 0, falten: 0, max: qualitat === 'baixa' ? 4 : 8, tros: o.trossos.map((t) => ({ ...t, st: 0, g: null, us: 0, a: [X + t.c * BW, Y - (t.r + t.h) * BH, 300 * EX], b: [X + (t.c + t.w) * BW, Y - t.r * BH, 3200 * EX] })) };
       hor = { ...o.horitzo, st: 0, g: null, c: 0, r: 0 }; ocupa(); return m; },
     get carregats() { return zon ? { trossos: zon.tros.filter((t) => t.g).length, horitzo: !!hor.g, peces: det?.tex.length || 0, relleus: det?.tros.filter((c) => c.zs).length || 0 } : null; },

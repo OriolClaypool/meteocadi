@@ -4,7 +4,7 @@
 //
 // Foto: ICGC a Catalunya, IGN a França i Govern d'Andorra a Andorra. Relleu fi: el del repositori a la zona central i on
 // s'ajunten dos països o hi ha Andorra; a la resta, el model de 5 m de l'ICGC i l'RGE ALTI de l'IGN. D'on surt cada bloc ho
-// diu l'índex de la zona (public/3d/pirineu/1/index.json), fet a partir del que cobreix de debò cada servei.
+// diu l'índex de cada zona (public/3d/pirineu/<zona>/index.json), fet a partir del que cobreix de debò cada servei.
 // Llicències: ICGC i Govern d'Andorra, CC BY 4.0; IGN, Licence Ouverte 2.0. Es citen al peu del mapa.
 import { toLatLng } from './utm.js';
 
@@ -21,23 +21,25 @@ const foto = (font, box, px) => `${WMS[font]}&bbox=${box.map((v) => v.toFixed(2)
 const CORE = [387500, 4692500], BW = 1937.5, BH = 2000; // cantonada nord-oest de la zona central i mida dels blocs (motor.js)
 const SM = 387, DX = BW / 384, DY = BH / 384; // el relleu fi que espera el motor: 385 mostres i una més per banda
 
-// Files d'una taula comprimides com «i18a42»: lletra i quantes vegades es repeteix
-const obre = (files) => files.map((f) => f.replace(/([a-z])(\d+)/g, (_, c, n) => c.repeat(n)));
+// Files d'una taula comprimides com «i18a42»: lletra i quantes vegades es repeteix («-», un bloc que és d'una altra zona)
+const obre = (files) => files.map((f) => f.replace(/([a-z-])(\d+)/g, (_, c, n) => c.repeat(n)));
 
 // Al racó del nord-est de la zona central, ja a França, la foto de l'ICGC és en blanc
 const BLANC = [415950, 4691900];
 
-// Zona central i, amb l'índex (que pot arribar més tard), la resta. imatge() i relleu() són els que demana el motor.
+// Zona central i, amb l'índex de cada zona (que pot arribar més tard), la resta. imatge() i relleu() són els que demana el motor.
 export function fonts(base) {
-  let taula = null;
+  const zones = [];
+  const nostra = (col, fila) => col >= 0 && col < 16 && fila >= 0 && fila < 13; // la zona central
+  const zona = (col, fila) => zones.find(({ zona: [c, r, w, h], relleu: t }) => col >= c && col < c + w && fila >= r && fila < r + h && t[fila - r][col - c] !== '-');
   const llegeix = async (url, signal) => { const r = await fetch(url, { signal }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; };
 
   // ---- foto ----
   async function imatge(box, px, nivell, col, fila, signal) {
-    const { zona: z, foto: f } = taula || {}, k = 4 >> nivell, c0 = col * k - (z?.[0] ?? 0) * 4, r0 = fila * k - (z?.[1] ?? 0) * 4;
-    if (!f?.[r0]?.[c0]) return box[2] > BLANC[0] && box[3] > BLANC[1] ? null : foto('i', box, px);
-    const cel = new Map(); // quines caselles (484 × 500 m) surten de cada foto
-    for (let r = 0; r < k; r++) for (let c = 0; c < k; c++) { const q = (f[r0 + r] || f[r0])[c0 + c]; cel.set(q, [...(cel.get(q) || []), [c, r]]); }
+    const b = 2 ** nivell, t = zona(Math.floor(col / b), Math.floor(fila / b)), k = 4 >> nivell;
+    if (!t) return box[2] > BLANC[0] && box[3] > BLANC[1] ? null : foto('i', box, px);
+    const f = t.foto, c0 = col * k - t.zona[0] * 4, r0 = fila * k - t.zona[1] * 4, cel = new Map(); // quines caselles (484 × 500 m) surten de cada foto
+    for (let r = 0; r < k; r++) for (let c = 0; c < k; c++) { const q = f[r0 + r][c0 + c]; cel.set(q, [...(cel.get(q) || []), [c, r]]); }
     if (cel.size === 1) return foto([...cel.keys()][0], box, px);
     // La peça agafa dos o tres països: es demana cada foto i se'n fa una de sola
     const im = await Promise.all([...cel.keys()].map(async (q) => {
@@ -97,12 +99,12 @@ export function fonts(base) {
     return z;
   }
   function relleu(col, fila) {
-    if (col >= 0 && col < 16 && fila >= 0 && fila < 13) return `${base}relleu/${col}-${fila}.bin`;
-    const k = taula?.relleu[fila - taula.zona[1]]?.[col - taula.zona[0]];
-    return k === 'p' ? `${taula.url}relleu/${col}_${fila}.bin` : k === 'c' ? catalunya(col, fila) : k === 'f' ? franca(col, fila) : null;
+    if (nostra(col, fila)) return `${base}relleu/${col}-${fila}.bin`;
+    const t = zona(col, fila), k = t?.relleu[fila - t.zona[1]][col - t.zona[0]];
+    return k === 'p' ? `${t.url}relleu/${col}_${fila}.bin` : k === 'c' ? catalunya(col, fila) : k === 'f' ? franca(col, fila) : null;
   }
 
-  return { imatge, relleu, amplia(index, url) { taula = { zona: index.zona, foto: obre(index.foto), relleu: obre(index.relleu), url }; } };
+  return { imatge, relleu, amplia(index, url) { zones.push({ zona: index.zona, foto: obre(index.foto), relleu: obre(index.relleu), url }); } };
 }
 
 // Altituds d'una tessel·la PNG de l'ICGC (RGB: −10000 + valor × 0,1 m). Es llegeix a mà i no amb un canvas perquè alguns

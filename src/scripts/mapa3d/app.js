@@ -6,7 +6,7 @@
 // Les del Servei Meteorològic de Catalunya (xarxes.js) surten al lloc que en publica el servei, amb una altra marca.
 import { crea3d } from './motor.js';
 import { fonts } from './detall.js';
-import { createCamera } from './camera.js';
+import { createCamera, marges } from './camera.js';
 import { at, local } from './hores.js';
 import { altGrid, reach, tempAt, freezing, paintTemp, paintGust, paintRain, windField } from './camps.js';
 import { fieldColor, inkOn, rainClasses } from '../../lib/escales.js';
@@ -42,8 +42,8 @@ const LAYERS = [
   { key: 'neu', name: 'Neu' },
 ];
 
-// root: on es munta. opts: { base, stations, places, views: [{ name, view }] (dreceres a cada zona; sense view, la d'entrada), sets: [{ key, name, sub, load() → { frames, stations?, now?,
-// snow? } }], zona: { url } (més terreny, a trossos), altres() → resposta de /api/xema (estacions del Meteocat), start: { set, layer }, href(station) }
+// root: on es munta. opts: { base, stations, places, views: [{ name, view, zona }] (dreceres a cada zona; sense view, la d'entrada), sets: [{ key, name, sub, load() → { frames, stations?, now?,
+// snow? } }], zones: [url] (més terreny, a trossos: una carpeta per zona), altres() → resposta de /api/xema (estacions del Meteocat), start: { set, layer }, href(station) }
 export async function mount(root, opts) {
   const { base = '/3d/', stations, places = [], sets, href } = opts;
   root.classList.add('m3');
@@ -93,12 +93,14 @@ export async function mount(root, opts) {
   noSave(root);
 
   // ---- càmera ----
+  let quiet = false; // encara no s'ha mogut res: el mapa d'entrada no ha de demanar terreny de fora
   const cam = createCamera(root, motor, {
     bounds: [BB[0] + 1500, BB[1] + 1500, BB[2] - 1500, BB[3] - 1500],
     start: opts.view || (root.clientWidth < root.clientHeight ? { x: 399200, y: 4679600, az: 296, pitch: 28, dist: 27500 } : { x: 402500, y: 4678800, az: 350, pitch: 19, dist: 21500 }),
     minDist: 700, maxDist: 52000,
     onMove: (c) => {
       dirty = true;
+      quiet = false;
       if (near !== nearness(c)) zones(c);
       motor.set({ haze: clamp(c.dist / 8500, 1, 7) });
       $('.m3-comp g').setAttribute('transform', `rotate(${-c.az} 20 20)`);
@@ -108,25 +110,32 @@ export async function mount(root, opts) {
     onTap: tap,
   });
 
+  quiet = true;
+
   // De prop, la foto aèria i el relleu fi. Qui té activat l'estalvi de dades es queda amb la imatge de base
   const estalvi = !!navigator.connection?.saveData, F = fonts(base);
   if (!estalvi) motor.detall({ imatge: F.imatge, relleu: F.relleu, ...opts.detail, canvi: () => { dirty = true; } });
-  // La resta del Pirineu (de moment, la Cerdanya i Andorra): l'índex només pesa 1 KB i arriba amb el mapa ja dibuixat. Els
-  // trossos de terreny els demana el motor quan s'hi mira. Si no arriba, queda el mapa d'abans.
+  // La resta del Pirineu: cada zona té una carpeta i un índex (1 KB) que arriben amb el mapa ja dibuixat. Els trossos de terreny
+  // els demana el motor quan s'hi mira. Si una zona no arriba, hi són les altres; si no n'arriba cap, queda el mapa d'abans.
+  let vistes = [];
   async function amplia() {
-    const { url, ...z } = opts.zona, dir = `${base}${url}`, idx = await fetch(`${dir}index.json${z.v || ''}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
-    F.amplia(idx, dir);
-    motor.zones({ trossos: idx.trossos.map(([c, r, w, h]) => ({ c, r, w, h })), horitzo: idx.horitzo, url: (n) => dir + n, lleuger: estalvi, canvi: () => { dirty = true; } });
-    const [c, f, w] = idx.zona;
-    const caixa = [BB[0] + c * 1937.5, BB[3], BB[0] + (c + w) * 1937.5, BB[3] - f * 2000];
-    cam.bounds([...cam.limits, [caixa[0] + 1500, BB[3] - 1500, caixa[2] - 1500, caixa[3] - 1500]]);
-    caixes = [BB, caixa];
+    const l = (await Promise.all(opts.zones.map((url) => fetch(`${base}${url}index.json`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((z) => ({ ...z, url })).catch((e) => console.warn('zona', url, e))))).filter(Boolean);
+    const lluny = l.find((z) => z.horitzo); // l'horitzó, comú a totes, va amb la primera
+    if (!lluny) return;
+    for (const z of l) F.amplia(z, base + z.url);
+    const trossos = l.flatMap((z) => z.trossos.map(([c, r, w, h]) => ({ c, r, w, h, d: z.url })));
+    motor.zones({ trossos, horitzo: { ...lluny.horitzo, d: lluny.url }, url: (n) => base + n, atura: () => quiet, lleuger: estalvi, canvi: () => { dirty = true; } });
+    caixes = [BB, ...trossos.map((t) => [BB[0] + t.c * 1937.5, BB[3] - (t.r + t.h) * 2000, BB[0] + (t.c + t.w) * 1937.5, BB[3] - t.r * 2000])];
+    cam.bounds(marges(caixes, 1500));
     posaAltres();
-    zv.innerHTML = (opts.views || []).map((v, i) => `<button type="button" data-v="${i}">${esc(v.name)}</button>`).join('');
+    vistes = (opts.views || []).filter((v) => !v.zona || l.some((z) => z.url === v.zona));
+    zv.innerHTML = vistes.map((v, i) => `<button type="button" data-v="${i}">${esc(v.name)}</button>`).join('');
     zv.hidden = !zv.innerHTML;
   }
   zv.addEventListener('click', (e) => {
-    const v = opts.views[e.target.closest('[data-v]')?.dataset.v];
+    const v = vistes[e.target.closest('[data-v]')?.dataset.v];
     if (!v) return;
     stopTour();
     clearSpot();
@@ -302,17 +311,36 @@ export async function mount(root, opts) {
   }
 
   // Fora de l'abast de les nostres estacions, la temperatura i la pluja es pinten amb les del Meteocat, en una graella més gran
-  // amb el mateix detall. Dins del nostre abast manen les nostres, que són d'ara mateix.
+  // amb el mateix detall. Dins del nostre abast manen les nostres, que són d'ara mateix. La graella fa sempre 62 × 56 km i va
+  // on es mira: així no pesa més amb cada zona nova.
+  const G2X = 62000, G2Y = 56000;
   const fora = (s) => stations.every((q) => Math.hypot(q.x - s.x, q.y - s.y) > 9500);
+  const calG2 = () => caixes.length > 1 && !playing && xViu() && (layer === 'temp' || layer === 'pluja');
+  const terreny = () => { const c = motor.carregats; return c ? c.trossos + (c.horitzo ? 100 : 0) : 0; };
+  function finestra() {
+    const c = cam.state, on = (v, k, m) => Math.max(Math.min(...caixes.map((b) => b[k])), Math.min(Math.max(...caixes.map((b) => b[k + 2])) - m, Math.round((v - m / 2) / 8000) * 8000));
+    const x = on(c.x, 0, G2X), y = on(c.y, 1, G2Y);
+    return [x, y, x + G2X, y + G2Y];
+  }
+  // Ja no serveix si es mira prou lluny d'on es va fer o si, fora de l'entorn (on no se'n sap l'altitud), ha arribat terreny nou
+  function vella() {
+    const { on: b, t, terra } = G2, c = cam.state, R = motor.RING;
+    if (Math.max(Math.abs(c.x - (b[0] + b[2]) / 2), Math.abs(c.y - (b[1] + b[3]) / 2)) > 9000 && finestra().some((v, i) => v !== b[i])) return true;
+    return (b[0] < R[0] || b[1] < R[1] || b[2] > R[2] || b[3] > R[3]) && terra !== terreny() && performance.now() - t > 1200;
+  }
   function ampliat() {
-    if (caixes.length < 2 || playing || !xViu() || !(layer === 'temp' || layer === 'pluja')) return null;
+    if (!calG2()) return null;
+    if (G2 && vella()) G2 = null;
     if (!G2) {
-      const lluny = xs.filter(fora), z = caixes[1];
-      const b = [Math.min(BB[0], z[0]), BB[1], Math.max(BB[2], z[2]), Math.min(z[3], motor.RING[3] - 100)], w = Math.round((GW * (b[2] - b[0])) / (BB[2] - BB[0])), h = Math.round((GH * (b[3] - b[1])) / (BB[3] - BB[1]));
+      // Mentre no hi ha l'horitzó, només fins on arriba l'entorn
+      const on = finestra(), R = motor.RING, b = motor.carregats?.horitzo ? on : on.map((v, i) => (i < 2 ? Math.max(v, R[i] + 100) : Math.min(v, R[i] - 100)));
+      if (b[2] - b[0] < 5000 || b[3] - b[1] < 5000) return null;
+      const w = Math.round((GW * (b[2] - b[0])) / (BB[2] - BB[0])), h = Math.round((GH * (b[3] - b[1])) / (BB[3] - BB[1]));
+      const lluny = xs.filter((s) => s.x > b[0] - 1e4 && s.x < b[2] + 1e4 && s.y > b[1] - 1e4 && s.y < b[3] + 1e4 && fora(s));
       const c = document.createElement('canvas');
       c.width = w; c.height = h;
       const x = c.getContext('2d'), grid = altGrid(motor, b, w, h);
-      G2 = { lluny, grid, c, x, img: x.createImageData(w, h), mask: reach(grid, [...stations, ...lluny]), bbox: b };
+      G2 = { lluny, grid, c, x, img: x.createImageData(w, h), mask: reach(grid, [...stations, ...lluny]), bbox: b, on, t: performance.now(), terra: terreny() };
     }
     return G2.lluny.length ? G2 : null;
   }
@@ -664,6 +692,7 @@ ${none ? `<p class="m3-off">${viu || !set?.live || !X?.fi ? 'Sense dades en aque
       go(T + dt * (b - a > 30 * H ? 2.4 : 1.5) * H);
       if (T >= b) play(false);
     }
+    if (G2 && !cam.busy && calG2() && vella()) scene();
     if (!dirty && !live && !playing) { last = t; return; }
     dirty = false;
     last = t;
@@ -678,7 +707,7 @@ ${none ? `<p class="m3-off">${viu || !set?.live || !X?.fi ? 'Sense dades en aque
   await use(opts.start?.set || sets[0].key, opts.start?.t);
   for (const s of sets) if (!set) await use(s.key); // si no arriben les dades d'ara, el dia desat més nou
   $('.m3-load').remove();
-  const zona = Promise.all([opts.zona && amplia().catch((e) => console.warn('zona', e)), altres()]);
+  const zona = Promise.all([opts.zones && amplia().catch((e) => console.warn('zona', e)), altres()]);
   if (!opts.manual) raf = requestAnimationFrame(frame);
   return { motor, cam, zona, use, setLayer, select, go, play, tap, home, draw(dt = 0) { motor.render(dt); layout(); }, get state() { return { set: set?.key, layer, T, sel }; }, get span() { return span(); }, snow(mode, c) { snowMode = mode; if (c) cota = c; legKey = ''; scene(); } };
 }
