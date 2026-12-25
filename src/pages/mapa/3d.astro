@@ -1,6 +1,7 @@
 ---
-// Mapa 3D interactiu del Cadí-Moixeró. La pantalla i la lògica són a src/scripts/mapa3d/ (app.js) i el relleu el dibuixa
+// Mapa 3D interactiu del Cadí-Moixeró, la Cerdanya i Andorra. La pantalla i la lògica són a src/scripts/mapa3d/ (app.js) i el relleu el dibuixa
 // motor.js, el mateix de les pàgines del temps. Les estacions hi surten en un lloc aproximat (src/lib/mapa3d-llocs.json).
+// Les del Meteocat hi surten al lloc que en publica el servei (src/scripts/mapa3d/xarxes.js).
 import Base from '../../layouts/Base.astro';
 import { pickDays } from '../../lib/mapa3d.js';
 import llocs from '../../lib/mapa3d-llocs.json';
@@ -10,22 +11,23 @@ const byAlt = [...llocs.stations].sort((a, b) => b.alt - a.alt);
 const mil = (v: number) => String(v).replace(/\B(?=(\d{3})+$)/g, '.');
 ---
 <Base
-  title="Mapa 3D del Cadí-Moixeró: temperatura, vent, pluja i neu | Meteocadí"
-  description="Mou-te pel Cadí-Moixeró en 3D i mira la temperatura, el vent, la pluja i la neu de cada estació, en directe i hora a hora, amb la previsió dels dos dies vinents."
+  title="Mapa 3D del Cadí, la Cerdanya i Andorra: temperatura, vent i neu | Meteocadí"
+  description="Mou-te pel Cadí-Moixeró, la Cerdanya i Andorra en 3D i mira la temperatura, el vent, la pluja i la neu de les estacions, en directe i hora a hora, amb la previsió dels dos dies vinents."
   path="/mapa/3d"
-  card={{ kicker: 'Mapa en 3D', title: 'El Cadí-Moixeró en 3D', sub: 'Temperatura, vent, pluja i neu sobre el relleu, en directe' }}
+  card={{ kicker: 'Mapa en 3D', title: 'El Cadí, la Cerdanya i Andorra en 3D', sub: 'Temperatura, vent, pluja i neu sobre el relleu, en directe' }}
   current="mapa"
 >
   <div id="mapa3d" class="m3" tabindex="0" role="application" aria-label="Mapa 3D. Fletxes per moure’t, més i menys per apropar, Maj i fletxes per girar." data-days={JSON.stringify(days)}>
-    <div class="m3-load"><h1>El Cadí-Moixeró en 3D</h1><p>Carregant el relleu</p><div><i></i></div></div>
+    <div class="m3-load"><h1>El Cadí, la Cerdanya i Andorra en 3D</h1><p>Carregant el relleu</p><div><i></i></div></div>
   </div>
   <noscript><p class="wrap" style="padding-block:24px;">Per veure el mapa 3D cal tenir el JavaScript activat.</p></noscript>
   <section class="sec m3-foot">
     <div class="wrap">
       <h2 class="h2">Les estacions del mapa</h2>
       <ul>{byAlt.map((s) => (<li><a href={`/estacions/${s.slug}`}>{s.name}</a> <span>{mil(s.alt)} m</span></li>))}</ul>
-      <p>La posició de cada estació és aproximada, a menys d’un quilòmetre de la real. Entre estacions, la temperatura es calcula amb l’altitud del terreny, i en una hora qualsevol sol fallar al voltant d’un grau.</p>
-      <p>Foto aèria de prop i relleu de 5 metres: <a href="https://www.icgc.cat/" rel="noopener" target="_blank">Institut Cartogràfic i Geològic de Catalunya</a> (©ICGC, CC BY 4.0). Imatge de lluny: Copernicus Sentinel-2, estiu del 2026, i neu del 14 de desembre del 2026 (dades modificades). Relleu de l’entorn: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 i © Airbus Defence and Space GmbH 2014-2018, facilitat per Copernicus (Unió Europea i ESA). Previsió: <a href="https://open-meteo.com/" rel="noopener" target="_blank">Open-Meteo</a> (CC BY 4.0).</p>
+      <p>La posició de cada estació de Meteocadí és aproximada, a menys d’un quilòmetre de la real. Entre estacions, la temperatura es calcula amb l’altitud del terreny, i en una hora qualsevol sol fallar al voltant d’un grau.</p>
+      <p>Les estacions amb un rombe groc són les automàtiques del <a href="https://www.meteo.cat/" rel="noopener" target="_blank">Servei Meteorològic de Catalunya</a> (XEMA), de les dades obertes de la Generalitat: la darrera lectura arriba amb 45-75 minuts de retard i sense validar. Cap a la Cerdanya, on no hi ha estacions de Meteocadí, la temperatura i la pluja es pinten amb aquestes.</p>
+      <p>Foto aèria de prop i relleu de 5 metres: a Catalunya, <a href="https://www.icgc.cat/" rel="noopener" target="_blank">Institut Cartogràfic i Geològic de Catalunya</a> (©ICGC, CC BY 4.0); a França, <a href="https://geoservices.ign.fr/" rel="noopener" target="_blank">IGN-F</a> (BD ORTHO i RGE ALTI, Licence Ouverte 2.0); a Andorra, Ministeri de Territori i Urbanisme del Govern d’Andorra, <a href="https://sig.govern.ad/" rel="noopener" target="_blank">Infraestructura de Dades Espacials d’Andorra</a> (ortofoto del 2025 i relleu calculat amb les corbes de nivell de la base 1:5000 del 2003, CC BY 4.0). Imatge de lluny: Copernicus Sentinel-2, estiu del 2026, i neu del 14 i el 15 de desembre del 2026 (dades modificades). Relleu de l’entorn: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 i © Airbus Defence and Space GmbH 2014-2018, facilitat per Copernicus (Unió Europea i ESA). Previsió: <a href="https://open-meteo.com/" rel="noopener" target="_blank">Open-Meteo</a> (CC BY 4.0).</p>
     </div>
   </section>
 </Base>
@@ -67,8 +69,17 @@ const mil = (v: number) => String(v).replace(/\B(?=(\d{3})+$)/g, '.');
     href: (s: { slug: string }) => `/estacions/${s.slug}`,
     snowNote: 'Neu vista pel satèl·lit el 14 de desembre del 2026',
     reliefNote: 'Vista de satèl·lit, amb la neu del 14 de desembre',
+    title: 'El Cadí, la Cerdanya i Andorra en 3D',
+    // El terreny de fora de la zona central, a trossos (public/3d/pirineu/). Si en canvien els fitxers, carpeta nova: es guarden 7 dies
+    zona: { url: 'pirineu/1/' },
+    views: [
+      { name: 'Cadí' },
+      { name: 'Cerdanya', view: { x: 405500, y: 4697500, az: 20, pitch: 26, dist: 19000 } },
+      { name: 'Andorra', view: { x: 380500, y: 4708500, az: 345, pitch: 30, dist: 19000 } },
+    ],
+    altres: () => json('/api/xema'),
     sets: [
-      { key: 'ara', name: 'Ara', sub: 'i dos dies més', keep: false, load: live },
+      { key: 'ara', name: 'Ara', sub: 'i dos dies més', keep: false, live: true, load: live },
       ...days.map((d) => ({ key: d.date, name: d.name, sub: d.sub, layer: d.layer, snow: d.date < '2026-12-01' ? 'cap' : 'real', load: async () => ({ frames: fromDay(await json(`/mapa/3d/dies/${d.date}.json`)) }) })),
     ],
     start: { layer: ['temp', 'vent', 'pluja', 'neu'].includes(wanted) ? wanted : 'relleu' },

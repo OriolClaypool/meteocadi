@@ -14,15 +14,17 @@ const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 export function createCamera(el, motor, { bounds, start, fov = 38, minDist = 1500, maxDist = 60000, onMove, onTap, onUser } = {}) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cam = { az: 0, pitch: 25, dist: 20000, ...start };
-  const [X0, Y0, X1, Y1] = bounds;
+  let rects = typeof bounds[0] === 'number' ? [bounds] : bounds; // on pot ser el punt que es mira: un o més rectangles que es toquen
   const EX = motor.EX || 1; // exageració vertical del motor
   let z = motor.altitude(cam.x, cam.y) || 0;
   let fly = null, spin = 0, vel = null, raf = 0, last = 0;
 
   // La càmera no travessa mai el terreny: si hi queda massa a prop, s'aixeca
   function apply() {
-    cam.x = clamp(cam.x, X0, X1);
-    cam.y = clamp(cam.y, Y0, Y1);
+    if (!rects.some((r) => cam.x >= r[0] && cam.x <= r[2] && cam.y >= r[1] && cam.y <= r[3])) {
+      const [x, y] = rects.map((r) => [clamp(cam.x, r[0], r[2]), clamp(cam.y, r[1], r[3])]).sort((a, b) => Math.hypot(a[0] - cam.x, a[1] - cam.y) - Math.hypot(b[0] - cam.x, b[1] - cam.y))[0];
+      cam.x = x; cam.y = y;
+    }
     cam.dist = clamp(cam.dist, minDist, maxDist);
     cam.az = wrap(cam.az);
     cam.pitch = clamp(cam.pitch, 6, 88);
@@ -243,6 +245,8 @@ export function createCamera(el, motor, { bounds, start, fov = 38, minDist = 150
     get state() { return { ...cam }; },
     get busy() { return !!(fly || spin || pts.size); },
     to, stop, apply,
+    get limits() { return rects; },
+    bounds(r) { rects = r; },
     set(v) { stop(); Object.assign(cam, v); z = motor.altitude(cam.x, cam.y) ?? z; apply(); },
     zoomBy(f) { return to({ dist: cam.dist * f }, 350); },
     turnBy(da, dp = 0) { return to({ az: cam.az + da, pitch: clamp(cam.pitch + dp, 6, 88) }, 450); },
