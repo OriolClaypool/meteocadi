@@ -7,6 +7,8 @@ const O = [403000, 4679500];
 // Pobles amb llum de nit: x, y, radi, intensitat
 const POBLES = [[406102,4678494,430,.62],[407500,4676255,420,0.8],[415395,4677377,460,0.8],[408725,4675239,220,0.5],[389435,4676904,300,0.6],[395694,4675976,200,0.4],[402422,4673103,240,0.4],[406949,4690699,320,0.5],[408199,4691793,560,0.8],[411821,4698188,1300,1],[399304,4691694,520,0.8],[413256,4687842,500,0.5],[418952,4681666,200,0.4],[404499,4661858,1200,1]];
 const CN = [1025, 833], RN = [641, 513], Q = 64;
+// Detall: cada tros de Q × Q caselles (uns 2 km) té, a part, un relleu de SD × SD intervals (uns 5 m), amb una mostra de marge per banda
+const SD = 384, SM = SD + 3, ND = 97;
 
 // ---------- matrius ----------
 const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; };
@@ -48,21 +50,38 @@ void main(){int i=gl_VertexID,s=int(uC.z);bool sk=i>=4225;int a,b;
  a=(a/s)*s;b=(b/s)*s;ivec2 g=clamp(ivec2(uC.xy)+ivec2(a,b),ivec2(0),uN-1);
  float z=texelFetch(uH,g,0).r;U=vec2(g)/vec2(uN-1);vec2 xy=vec2(mix(uBox.x,uBox.z,U.x),mix(uBox.w,uBox.y,U.y));
  P=vec3(xy,z);gl_Position=uM*vec4(xy,(sk?z-140.:z)*uEx,1);}`;
+// una peça de detall: malla de 97 × 97 sobre el relleu fi del tros; uDa (0–1) la fa sortir a poc a poc des del relleu de base
+const VD = `#version 300 es
+precision highp float;precision highp sampler2D;
+uniform sampler2D uH,uHd;uniform mat4 uM;uniform vec4 uBox,uDc;uniform vec3 uC;uniform ivec2 uN;uniform float uEx,uDa;
+out vec3 P;out vec2 U;
+float B(ivec2 p){return texelFetch(uH,clamp(p,ivec2(0),uN-1),0).r;}
+void main(){int i=gl_VertexID,s=int(uC.z);bool sk=i>=9409;int a,b;
+ if(sk){int k=i-9409;int e=k/97,j=k%97;a=e==0?j:e==1?96:e==2?j:0;b=e==0?0:e==1?j:e==2?96:j;}else{a=i%97;b=i/97;}
+ ivec2 g=ivec2(uC.xy)+ivec2(a,b)*s;vec2 t=vec2(g)/384.;vec2 xy=vec2(mix(uDc.x,uDc.z,t.x),mix(uDc.w,uDc.y,t.y));
+ U=vec2(xy.x-uBox.x,uBox.w-xy.y)/(uBox.zw-uBox.xy);vec2 q=U*vec2(uN-1),f=fract(q);ivec2 o=ivec2(floor(q));
+ float z=mix(mix(mix(B(o),B(o+ivec2(1,0)),f.x),mix(B(o+ivec2(0,1)),B(o+1),f.x),f.y),texelFetch(uHd,g+1,0).r,uDa);
+ P=vec3(xy,z);gl_Position=uM*vec4(xy,(sk?z-60.:z)*uEx,1);}`;
 const FT = `#version 300 es
 precision highp float;precision highp sampler2D;
 in vec3 P;in vec2 U;out vec4 o;
 uniform sampler2D uA,uNo,uK,uSh,uF,uR,uSm;uniform vec3 uCam;uniform vec4 uBox,uFb,uCore;uniform vec2 uTx;uniform float uEx,uRing,uHaze,uFo,uRo,uFz,uFzA,uSl,uSm1,uSc,uFresh,uExp,uFzF,uQ,uCe;
+uniform sampler2D uD,uDn;uniform vec4 uDb,uDc;uniform vec2 uDl;uniform float uDa;
 uniform vec4 uAr[24];uniform vec4 uAc[24];uniform int uAn;uniform vec4 uTw[14];uniform float uNit;
 ${NOISE}${SKY}
 void main(){
  if(uRing>.5&&P.x>uCore.x+40.&&P.x<uCore.z-40.&&P.y>uCore.y+40.&&P.y<uCore.w-40.)discard;
  vec3 v=uCam-vec3(P.xy,P.z*uEx);float D=length(v);v/=D;
- vec3 c=texture(uA,U).rgb;float lr=dot(c,vec3(.3,.59,.11));
- vec3 n=texture(uNo,U).rgb*2.-1.;n.xy*=uEx;
+ vec3 c=texture(uA,U).rgb;vec3 n=texture(uNo,U).rgb*2.-1.;
+ // peça de detall: la foto aèria, amb el to general de la imatge de base, i el pendent del relleu fi
+ if(uDa>0.){vec2 w=(P.xy-uDb.xy)/(uDb.zw-uDb.xy);w.y=1.-w.y;vec3 d=texture(uD,w).rgb;
+  vec3 lo=textureLod(uD,w,uDl.x).rgb;d=(lo+(d-lo)*.88)*mix(vec3(1),clamp((textureLod(uA,U,uDl.y).rgb+.03)/(lo+.03),.5,1.9),.85);c=mix(c,d,uDa);
+  vec2 e=(P.xy-uDc.xy)/(uDc.zw-uDc.xy);e.y=1.-e.y;n=mix(n,texture(uDn,(e*384.+.5)/385.).rgb*2.-1.,uDa);}
+ float lr=dot(c,vec3(.3,.59,.11));n.xy*=uEx;
  // detall fi: relleu de la pròpia imatge i textura de bosc, només de prop
- float near=1.-smoothstep(1500.,9000.,D);
+ float near=(1.-smoothstep(1500.,9000.,D))*(1.-.9*uDa);
  vec2 tx=uTx;float gx=dot(texture(uA,U+vec2(tx.x,0)).rgb-texture(uA,U-vec2(tx.x,0)).rgb,vec3(.33)),gy=dot(texture(uA,U-vec2(0,tx.y)).rgb-texture(uA,U+vec2(0,tx.y)).rgb,vec3(.33));
- n.xy-=vec2(gx,gy)*.55*(1.-uRing);
+ n.xy-=vec2(gx,gy)*.55*(1.-uRing)*(1.-uDa);
  float wood=smoothstep(.02,.10,c.g-max(c.r,c.b)*.94)*smoothstep(.42,.22,lr);
  if(near>.01&&uQ>.5){float a=vn(P.xy/7.)-.5,b=vn(P.xy/2.6+3.)-.5;float t=(a*.8+b*.5)*near;c*=1.+t*mix(.22,.62,wood);n.xy+=vec2(vn(P.xy/9.)-.5,vn(P.xy/9.+40.)-.5)*near*mix(.10,.5,wood);}
  n=normalize(n);
@@ -71,11 +90,14 @@ void main(){
  // neu: la del satèl·lit, o per sobre d'una cota, i la nova que va caient
  float wob=(fbm(P.xy/420.,4)-.5)*210.;
  float real=smoothstep(.30,.62,k.g+(vn(P.xy/38.)-.5)*.18);
+ if(uDa>0.)real=mix(real,smoothstep(.41,.50,k.g+(vn(P.xy/38.)-.5)*.16+(vn(P.xy/8.)-.5)*.16+(lr-.45)*.22),uDa);
  float cota=smoothstep(-70.,110.,P.z-uSl+wob)*smoothstep(.52,.80,n.z+(vn(P.xy/24.)-.5)*.12)*(1.-wood*.45);
+ // de prop, les copes dels arbres i les escletxes treuen el cap per sobre de la neu
+ float copes=uDa*smoothstep(.36,.12,lr+(vn(P.xy/5.)-.5)*.08);cota*=1.-copes*.7;
  float sn=clamp(real*(1.-abs(uSm1))+cota*uSc,0.,1.);
  // neu nova: més avall als obacs, a clapes a la vora, poca a les parets i mig tapada pel bosc
  if(uFresh>0.){float pt=vn(P.xy/64.)*.5+vn(P.xy/23.)*.3+vn(P.xy/9.)*.2;float cv=smoothstep(-150.,230.,P.z-uSl+wob+n.y*260.)*1.32*min(1.,uFresh*1.25)-.08;
-  float f=smoothstep(pt-.13,pt+.13,cv)*smoothstep(.36,.66,n.z+(vn(P.xy/40.)-.5)*.30+(vn(P.xy/12.)-.5)*.16)*mix(1.,.30+.45*vn(P.xy/13.),wood);sn=max(sn,f*min(1.,uFresh*1.6));}
+  float f=smoothstep(pt-.13,pt+.13,cv)*smoothstep(.36,.66,n.z+(vn(P.xy/40.)-.5)*.30+(vn(P.xy/12.)-.5)*.16)*mix(1.,.30+.45*vn(P.xy/13.),wood)*(1.-copes*.6);sn=max(sn,f*min(1.,uFresh*1.6));}
  al=mix(al,vec3(.60,.64,.70)*(.80+.55*smoothstep(.05,.55,lr)),sn);
  // camps de color (temperatura, pluja, gruix de neu)
  float sheen=mix(1.,.55+lr*1.5,.75);
@@ -90,7 +112,7 @@ void main(){
  if(uNit>.02){for(int i=0;i<14;i++){float d=distance(P.xy,uTw[i].xy)/uTw[i].z;if(d<3.){vec2 g=P.xy/19.;vec2 id=floor(g);float s=h21(id+float(i)),q=1.-smoothstep(.12,.5,length(fract(g)-.5));col+=uNit*uTw[i].w*(vec3(1.5,.92,.42)*q*step(s,.34*(1.-d))*1.6+vec3(.20,.11,.04)*exp(-d*d*2.2));}}}
  // línia de 0 °C
  float fw=fwidth(P.z);
- if(uFzA>0.){float q=P.z-uFz,l=1.-smoothstep(uFzF,uFzF+1.1,abs(q)/max(fw,.05));col=mix(col,vec3(1.05),l*uFzA*(1.-smoothstep(26000.,42000.,D))*(1.-smoothstep(60.,140.,fw)));}
+ if(uFzA>0.){float q=P.z-uFz,l=1.-smoothstep(uFzF,uFzF+1.1,abs(q)/max(fw,.05));col=mix(col,vec3(1.05),l*uFzA*(1.-smoothstep(26000.,42000.,D))*(1.-smoothstep(45.,110.,fw)));}
  // aire
  float hk=1./2600.,dz=(P.z*uEx-uCam.z);float fg=exp(-max(uCam.z-900.,0.)*hk);float qz=dz*hk;fg*=abs(qz)<.001?1.:(1.-exp(-qz))/qz;float hz=1.-exp(-pow(D*fg/uHaze,1.15));
  if(uRing>.5){vec2 e=min(P.xy-uBox.xy,uBox.zw-P.xy);hz=max(hz,1.-smoothstep(0.,7000.,min(e.x,e.y)));}
@@ -158,19 +180,21 @@ async function inflate(buf) { return new Uint8Array(await new Response(new Blob(
 // Altituds: files codificades en diferències (Int16, metres/2 → 0,5 m), comprimides
 async function altituds(buf, n) { const b = await inflate(buf), l = n[0] * n[1], o = new Float32Array(l), r = new Int16Array(l); for (let i = 0; i < l; i++) r[i] = b[i] | (b[i + l] << 8);
   for (let y = 0; y < n[1]; y++) for (let x = 0; x < n[0]; x++) { const i = y * n[0] + x; r[i] += x ? r[i - 1] : y ? r[i - n[0]] : 0; o[i] = r[i] / 2; } return o; }
+// Relleu fi d'un tros (SM × SM): diferències amb el pla dels tres veïns, en quarts de metre, i la primera altitud al davant
+async function fi(buf) { const b = await inflate(buf), l = SM * SM, o = new Float32Array(l), r = new Int32Array(l); for (let y = 0, i = 0; y < SM; y++) for (let x = 0; x < SM; x++, i++) { r[i] = ((b[i] | (b[i + l] << 8)) << 16 >> 16) + (y ? (x ? r[i - 1] + r[i - SM] - r[i - SM - 1] : r[i - SM]) : x ? r[i - 1] : 0); o[i] = r[i] / 4; } return o; }
 
 export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'alta', progres = null } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: qualitat !== 'baixa', alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!canvas.dataset.captura });
   if (!gl) return null;
   const QL = { alta: { t: 'alta', dpr: 2, lod: 1, seg: 900 }, mitjana: { t: 'alta', dpr: 1.5, lod: 1.6, seg: 600 }, baixa: { t: 'mitjana', dpr: 1.5, lod: 2.4, seg: 340 } }[qualitat] || {};
   const url = (n) => (fitxers && fitxers[n]) || base + n; let fets = 0;
-  const get = async (n) => { const r = await fetch(url(n)); if (!r.ok) throw new Error(n); const b = await r.blob(); fets++; if (progres) progres(fets / 6); return b; };
+  const get = async (n) => { const f = fitxers && (await fitxers[n]); let b = f; if (!(f instanceof Blob)) { const r = await fetch(url(n)); if (!r.ok) throw new Error(n); b = await r.blob(); } fets++; if (progres) progres(fets / 6); return b; };
   const bmp = async (n) => createImageBitmap(await get(n), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const [iA, iB, iK, iKb, hC, hR] = await Promise.all([bmp(`terra-${QL.t}.webp`), bmp('entorn.webp'), bmp('mascara.webp'), bmp('mascara-entorn.webp'), get('alt.bin').then((b) => b.arrayBuffer()).then((b) => altituds(b, CN)), get('alt-entorn.bin').then((b) => b.arrayBuffer()).then((b) => altituds(b, RN))]);
 
   const sh = (t, s) => { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); if (!gl.getShaderParameter(q, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(q) + s.slice(0, 200)); return q; };
   const prog = (v, f) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, v)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, f)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const k = gl.getActiveUniform(p, i).name; u[k.replace('[0]', '')] = gl.getUniformLocation(p, k); } return { p, u }; };
-  const pT = prog(VT, FT), pS = prog(VS, FS), pSh = prog(VS, FSH), pW = prog(VW, FW), pR = prog(VR, FR), pC = prog(VS, FC), pL = prog(VL, FL);
+  const pT = prog(VT, FT), pD = prog(VD, FT), pS = prog(VS, FS), pSh = prog(VS, FSH), pW = prog(VW, FW), pR = prog(VR, FR), pC = prog(VS, FC), pL = prog(VL, FL);
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
   const tex = (src, { mip = false, f = gl.LINEAR } = {}) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); src(); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : f); if (mip) { gl.generateMipmap(gl.TEXTURE_2D); if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8); } return t; };
   const maxT = gl.getParameter(gl.MAX_TEXTURE_SIZE);
@@ -188,6 +212,9 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
   const IDX = [1, 2, 4, 8].map((s) => { const a = [], v = (x, y) => y * 65 + x; for (let y = 0; y < 64; y += s) for (let x = 0; x < 64; x += s) a.push(v(x, y), v(x, y + s), v(x + s, y), v(x + s, y), v(x, y + s), v(x + s, y + s));
     for (let e = 0; e < 4; e++) for (let k = 0; k < 64; k += s) { const g = (q) => e === 0 ? v(q, 0) : e === 1 ? v(64, q) : e === 2 ? v(q, 64) : v(0, q), z = (q) => 4225 + e * 65 + q; a.push(g(k), g(k + s), z(k), z(k), g(k + s), z(k + s)); }
     const b = gl.createBuffer(); gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(a), gl.STATIC_DRAW); return { b, n: a.length }; });
+  const iD = (() => { const N = ND - 1, a = [], v = (x, y) => y * ND + x; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) a.push(v(x, y), v(x, y + 1), v(x + 1, y), v(x + 1, y), v(x, y + 1), v(x + 1, y + 1));
+    for (let e = 0; e < 4; e++) for (let k = 0; k < N; k++) { const g = (q) => e === 0 ? v(q, 0) : e === 1 ? v(N, q) : e === 2 ? v(q, N) : v(0, q), z = (q) => ND * ND + e * ND + q; a.push(g(k), g(k + 1), z(k), z(k), g(k + 1), z(k + 1)); }
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(a), gl.STATIC_DRAW); return { b, n: a.length }; })();
   const vao0 = gl.createVertexArray();
   // vent
   const segB = gl.createBuffer(), vW = gl.createVertexArray(), SN = 10; gl.bindVertexArray(vW); gl.bindBuffer(gl.ARRAY_BUFFER, segB); gl.bufferData(gl.ARRAY_BUFFER, QL.seg * SN * 32, gl.DYNAMIC_DRAW); for (const l of [0, 1]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, l * 16); gl.vertexAttribDivisor(l, 1); }
@@ -199,8 +226,9 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
 
   // ---------- estat ----------
   const st = { sol: { az: 180, alt: 24 }, freezing: null, snowLine: 1800, snowMode: 'real', snowfall: 0, fresca: 0, sostre: 0, cotaFlocs: null, cintes: true, rain: 0, wind: null, clouds: 0.2, haze: 1, exposure: 1 };
-  let cam = { x: 406500, y: 4680000, z: null, az: 0, pitch: 14, dist: 9000, fov: 42 }, V = null, field = null, ramp = null, ars = [], cbs = [], raf = 0, last = 0, T = 0, shOK = false, W = 1, H = 1, dead = false;
-  const alt = (x, y) => { for (const g of [core, ring]) { const fx = (x - g.b[0]) / g.cx, fy = (g.b[3] - y) / g.cy; if (fx < 0 || fy < 0 || fx >= g.n[0] - 1 || fy >= g.n[1] - 1) continue; const i = fx | 0, j = fy | 0, a = fx - i, b = fy - j, k = j * g.n[0] + i, h = g.h; return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + g.n[0]] * (1 - a) + h[k + g.n[0] + 1] * a) * b; } return null; };
+  let cam = { x: 406500, y: 4680000, z: null, az: 0, pitch: 14, dist: 9000, fov: 42 }, V = null, field = null, ramp = null, ars = [], cbs = [], raf = 0, last = 0, T = 0, det = null, shOK = false, W = 1, H = 1, dead = false;
+  const alt = (x, y) => { for (const g of [core, ring]) { const fx = (x - g.b[0]) / g.cx, fy = (g.b[3] - y) / g.cy; if (fx < 0 || fy < 0 || fx >= g.n[0] - 1 || fy >= g.n[1] - 1) continue; const i = fx | 0, j = fy | 0; if (det && !g.ring) { const c = det.tros[(j >> 6) * 16 + (i >> 6)]; if (c.zs) { const p = (fx - c.i) * 6 + 1, q = (fy - c.j) * 6 + 1, u = p | 0, v = q | 0, r = v * SM + u, s = p - u, t = q - v, z = c.zs; return (z[r] * (1 - s) + z[r + 1] * s) * (1 - t) + (z[r + SM] * (1 - s) + z[r + SM + 1] * s) * t; } }
+    const a = fx - i, b = fy - j, k = j * g.n[0] + i, h = g.h; return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + g.n[0]] * (1 - a) + h[k + g.n[0] + 1] * a) * b; } return null; };
   const altS = (x, y) => { const g = ring, fx = (x - g.b[0]) / g.cx, fy = (g.b[3] - y) / g.cy; if (fx < 1 || fy < 1 || fx >= g.n[0] - 3 || fy >= g.n[1] - 3) return null; const i = fx | 0, j = fy | 0, a = fx - i, b = fy - j, s = (p, q) => { const k = q * g.n[0] + p; return Math.max(g.h[k], (g.h[k - 1] + g.h[k + 1] + g.h[k - g.n[0]] + g.h[k + g.n[0]]) / 4); }; return (s(i, j) * (1 - a) + s(i + 1, j) * a) * (1 - b) + (s(i, j + 1) * (1 - a) + s(i + 1, j + 1) * a) * b; };
   function view() {
     const r = Math.PI / 180, tz = (cam.z ?? alt(cam.x, cam.y) ?? 800) * EX, a = cam.az * r, p = clamp(cam.pitch, 1, 89) * r, h = Math.cos(p) * cam.dist;
@@ -231,6 +259,49 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
       const Z0 = Z.slice(); for (let s = 0; s < 4; s++) for (let i = 1; i < Z.length - 1; i++) Z[i] = (Z[i - 1] + 2 * Z[i] + Z[i + 1]) / 4;
       for (let i = 0; i < Z.length; i++) { const x = p.x - w[0] / q * L * i, y = p.y - w[1] / q * L * i, z = Math.max(Z[i], Z0[i] - 20); const b = [x - O[0], y - O[1], z + p.o * R / 9000 + 12, A * (1 - i / SN)]; if (a) { segA.set(a, k * 8); segA.set(b, k * 8 + 4); k++; } a = b; } }
     gl.bindBuffer(gl.ARRAY_BUFFER, segB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, segA, 0, k * 8); return k; }
+  // ---------- detall ----------
+  // Arbre de peces: la de nivell 0 és tot un tros (uns 2 km), i cada nivell la parteix en quatre. Totes tenen una imatge de px × px.
+  // Es demanen només les que es veuen i on la imatge de base ja no dona més de si, i es dibuixen quan han arribat.
+  const fora = (pl, a, b) => pl.some((p) => p[0] * (p[0] > 0 ? b[0] : a[0]) + p[1] * (p[1] > 0 ? b[1] : a[1]) + p[2] * (p[2] > 0 ? b[2] : a[2]) + p[3] < 0);
+  const lluny = (a, b) => Math.hypot(Math.max(a[0] - V.e[0], 0, V.e[0] - b[0]), Math.max(a[1] - V.e[1], 0, V.e[1] - b[1]), Math.max(0, V.e[2] - b[2]));
+  const pesa = (c, l, i, j) => { const s = 1 << l, w = (c.b[0] - c.a[0]) / s, h = (c.b[1] - c.a[1]) / s, x = c.a[0] + i * w, y = c.b[1] - (j + 1) * h; return { c, l, i, j, a: [x, y, c.a[2]], b: [x + w, y + h, c.b[2] + 60], st: 0, t: null, us: 0, fills: null }; };
+  const porta = async (q, signal) => { q = await q; if (q instanceof Blob) return q; const r = await fetch(q, { signal }); if (!r.ok) throw new Error(r.status); return r.blob(); };
+  // Relleu fi d'un tros. Si no n'hi ha, el de base, interpolat
+  async function relleuFi(c) {
+    let z = null;
+    try { const q = await det.relleu?.(c.i / Q, c.j / Q); if (q) z = await fi(await (await porta(q)).arrayBuffer()); } catch { /* es queda el de base */ }
+    if (dead || !det) return;
+    if (!z) { z = new Float32Array(SM * SM); const g = core, H = (x, y) => g.h[clamp(y, 0, g.n[1] - 1) * g.n[0] + clamp(x, 0, g.n[0] - 1)]; for (let y = 0; y < SM; y++) for (let x = 0; x < SM; x++) { const p = c.i + (x - 1) / 6, q = c.j + (y - 1) / 6, i = Math.floor(p), j = Math.floor(q), a = p - i, b = q - j; z[y * SM + x] = (H(i, j) * (1 - a) + H(i + 1, j) * a) * (1 - b) + (H(i, j + 1) * (1 - a) + H(i + 1, j + 1) * a) * b; } }
+    const n = SD + 1, o = new Uint8Array(n * n * 4), dx = core.cx / 3, dy = core.cy / 3;
+    for (let y = 0, k = 0; y < n; y++) for (let x = 0; x < n; x++, k += 4) { const i = (y + 1) * SM + x + 1, nx = (z[i - 1] - z[i + 1]) / dx, ny = (z[i + SM] - z[i - SM]) / dy, q = .5 / Math.sqrt(nx * nx + ny * ny + 1); o[k] = (nx * q + .5) * 255; o[k + 1] = (ny * q + .5) * 255; o[k + 2] = (q + .5) * 255; o[k + 3] = 255; }
+    c.zT = hT(z, [SM, SM]); c.nT = tex(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, o), { mip: true }); c.zs = z;
+  }
+  async function demana(p) {
+    const D = det, m = 8 / (D.px - 16), w = (p.b[0] - p.a[0]) * m, h = (p.b[1] - p.a[1]) * m; p.cx = [p.a[0] - w, p.a[1] - h, p.b[0] + w, p.b[1] + h]; p.st = 1; p.ac = new AbortController(); D.vol++;
+    try {
+      const u = await D.imatge([p.cx[0] + O[0], p.cx[1] + O[1], p.cx[2] + O[0], p.cx[3] + O[1]], D.px, p.l, (p.c.i / Q << p.l) + p.i, (p.c.j / Q << p.l) + p.j); if (!u) { p.st = -1; p.t1 = Infinity; D.vol--; return; }
+      const im = porta(u, p.ac.signal); im.catch(() => {});
+      await (p.c.zp ||= relleuFi(p.c)); const b = await im; if (!/^image/.test(b.type)) throw new Error('imatge');
+      p.im = await createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); p.st = 2; D.mal = 0;
+    } catch (e) { if (p.ac.signal.aborted) p.st = 0; else { p.st = -1; p.t1 = performance.now(); D.mal++; } }
+    D.vol--; if (det === D && !dead) D.canvi?.();
+  }
+  // Tria què es dibuixa: Map de tros → peces. Les que falten es demanen, primer les de més a prop
+  function tria(pl) {
+    const D = det, now = performance.now(), dib = new Map(), vol = [], q = 2 * V.tan[1] / H * Math.max(1, Math.min(devicePixelRatio || 1, QL.dpr) / 1.5), base = (core.b[2] - core.b[0]) * core.tx[0]; D.im++; let puja = 1, mou = false, pen = 0;
+    const llesta = (p) => { if (p.st === 2 && puja > 0) { puja--; p.t = im(p.im); p.im.close(); p.im = null; p.st = 3; p.t0 = now; D.tex.push(p); } if (p.st === 2) { mou = true; pen++; } return p.st === 3; };
+    const baixa = (p, out) => { p.us = D.im; const d = lluny(p.a, p.b); if (!llesta(p)) { if (p.st < 2) vol.push([d + p.l * 400, p]); return false; }
+      if (p.l < D.nivells - 1 && (p.b[0] - p.a[0]) / D.px > d * q * 1.6) { p.fills ||= [0, 1, 2, 3].map((k) => pesa(p.c, p.l + 1, p.i * 2 + (k & 1), p.j * 2 + (k >> 1))); const v = p.fills.filter((f) => !fora(pl, f.a, f.b)), r = []; if (v.map((f) => baixa(f, r)).every(Boolean)) { out.push(...r); return true; } }
+      const f = clamp((now - p.t0) / 450, 0, 1); p.f = p.l ? 1 : f; if (f < 1) mou = true; out.push(p); return true; };
+    for (const c of D.tros) { if (fora(pl, c.a, [c.b[0], c.b[1], c.b[2] + 60])) continue; const d = lluny(c.a, c.b); if (base < d * q * 1.1 || d > D.abast) continue; c.us = D.im; const r = []; if (baixa(c.arrel ||= pesa(c, 0, 0, 0), r)) dib.set(c, r); }
+    const vull = new Set(vol.map((v) => v[1])); for (const p of D.cua) if (p.st === 1 && !vull.has(p)) { if (now - p.vist > 700) p.ac.abort(); } else p.vist = now; D.cua = D.cua.filter((p) => p.st === 1);
+    vol.sort((a, b) => a[0] - b[0]); // Si el servidor falla, es torna a provar al cap de mig minut, i de una en una
+    for (const [, p] of vol) { if (D.vol >= (D.mal > 2 ? 1 : D.alhora)) break; if (p.st === -1 && now - p.t1 > 3e4) p.st = 0; if (p.st === 0) { p.vist = now; D.cua.push(p); demana(p); } } D.falten = pen + vol.filter((v) => v[1].st >= 0).length;
+    if (D.tex.length > D.max) { D.tex.sort((a, b) => a.us - b.us); while (D.tex.length > D.max && D.tex[0].us < D.im) { const p = D.tex.shift(); gl.deleteTexture(p.t); p.t = null; p.st = 0; } }
+    // Els relleus dels trossos que fa estona que no es miren també es buiden, amb tot el que en penja
+    const ple = D.tros.filter((c) => c.zs); if (ple.length > D.trossos) { ple.sort((a, b) => a.us - b.us); for (const c of ple.slice(0, ple.length - D.trossos)) { if (c.us === D.im || D.cua.some((p) => p.c === c)) continue; D.tex = D.tex.filter((p) => p.c !== c || gl.deleteTexture(p.t)); gl.deleteTexture(c.zT); gl.deleteTexture(c.nT); c.zs = c.zp = c.zT = c.nT = c.arrel = null; } }
+    if (mou) D.canvi?.(); return dib;
+  }
   const plans = (m) => { const o = []; for (const [i, s] of [[0, 1], [0, -1], [1, 1], [1, -1]]) o.push([m[3] + s * m[i], m[7] + s * m[4 + i], m[11] + s * m[8 + i], m[15] + s * m[12 + i]]); return o; };
   function render(dt = 0) {
     if (dead) return; if (!V) resize(); T += dt; if (st.snowfall) st.fresca = clamp(st.fresca + dt * st.snowfall * .02, 0, 1);
@@ -239,15 +310,21 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
     // cel
     gl.disable(gl.DEPTH_TEST); gl.useProgram(pS.p); gl.bindVertexArray(vao0); skyU(pS, L, s); gl.uniform1f(pS.u.uExp, exp); gl.uniform2f(pS.u.uTan, ...V.tan); gl.uniformMatrix3fv(pS.u.uR, false, [...V.s, ...V.u, -V.f[0], -V.f[1], -V.f[2]]); gl.drawArrays(gl.TRIANGLES, 0, 3);
     // relleu
-    gl.enable(gl.DEPTH_TEST); gl.useProgram(pT.p); const u = pT.u; skyU(pT, L, s); gl.uniformMatrix4fv(u.uM, false, V.m); gl.uniform1f(u.uEx, EX); gl.uniform3fv(u.uCam, V.e); gl.uniform1f(u.uExp, exp); gl.uniform1f(u.uQ, qualitat === 'baixa' ? 0 : 1);
+    gl.enable(gl.DEPTH_TEST); const pl = plans(V.m), dib = det && tria(pl);
+    const terra = (p) => { gl.useProgram(p.p); const u = p.u; skyU(p, L, s); gl.uniformMatrix4fv(u.uM, false, V.m); gl.uniform1f(u.uEx, EX); gl.uniform3fv(u.uCam, V.e); gl.uniform1f(u.uExp, exp); gl.uniform1f(u.uQ, qualitat === 'baixa' ? 0 : 1);
     gl.uniform1f(u.uHaze, (27000 - st.clouds * 5000) * st.haze / (1 + st.rain * .45)); gl.uniform4f(u.uCore, CORE[0] - O[0], CORE[1] - O[1], CORE[2] - O[0], CORE[3] - O[1]);
-    gl.uniform1f(u.uFz, st.freezing ?? 0); gl.uniform1f(u.uFzA, st.freezing == null ? 0 : .95); gl.uniform1f(u.uFzF, .7 * Math.min(devicePixelRatio || 1, QL.dpr)); gl.uniform1f(u.uSl, st.snowLine); gl.uniform1f(u.uSm1, st.snowMode === 'real' ? 0 : 1); gl.uniform1f(u.uSc, st.snowMode === 'cota' ? 1 : 0); gl.uniform1f(u.uFresh, st.fresca); gl.uniform1f(u.uCe, st.sostre || 0);
+    gl.uniform1f(u.uFz, st.freezing ?? 0); gl.uniform1f(u.uFzA, st.freezing == null ? 0 : .42 + .5 * L.day); gl.uniform1f(u.uFzF, .7 * Math.min(devicePixelRatio || 1, QL.dpr)); gl.uniform1f(u.uSl, st.snowLine); gl.uniform1f(u.uSm1, st.snowMode === 'real' ? 0 : 1); gl.uniform1f(u.uSc, st.snowMode === 'cota' ? 1 : 0); gl.uniform1f(u.uFresh, st.fresca); gl.uniform1f(u.uCe, st.sostre || 0);
     gl.uniform1f(u.uFo, field ? field.opacity : 0); if (field) gl.uniform4f(u.uFb, field.b[0] - O[0], field.b[1] - O[1], field.b[2] - O[0], field.b[3] - O[1]); gl.uniform1f(u.uRo, ramp || 0);
     gl.uniform1i(u.uAn, ars.length); gl.uniform1f(u.uNit, clamp(1 - L.day * 1.6, 0, 1)); gl.uniform4fv(u.uTw, POBLES.flatMap((q) => [q[0] - O[0], q[1] - O[1], q[2], q[3]])); if (ars.length) { gl.uniform4fv(u.uAr, ars.flatMap((a) => [a.x - O[0], a.y - O[1], a.r, 0])); gl.uniform4fv(u.uAc, ars.flatMap((a) => [...a.color, a.alpha])); }
-    bind(4, u.uF, fT); bind(5, u.uR, rT); const pl = plans(V.m);
-    for (const g of [core, ring]) { bind(0, u.uH, g.hT); bind(1, u.uA, g.aT); bind(2, u.uNo, g.nT); bind(3, u.uK, g.kT); bind(6, u.uSh, g.sT); gl.uniform1f(u.uRing, g.ring); gl.uniform4fv(u.uBox, g.box); gl.uniform2i(u.uN, ...g.n); gl.uniform2f(u.uTx, ...g.tx);
+    bind(4, u.uF, fT); bind(5, u.uR, rT); return u; };
+    const malla = (u, g) => { bind(0, u.uH, g.hT); bind(1, u.uA, g.aT); bind(2, u.uNo, g.nT); bind(3, u.uK, g.kT); bind(6, u.uSh, g.sT); gl.uniform1f(u.uRing, g.ring); gl.uniform4fv(u.uBox, g.box); gl.uniform2i(u.uN, ...g.n); gl.uniform2f(u.uTx, ...g.tx); };
+    if (dib?.size) { const u = terra(pD), k = core.cx * Q; malla(u, core); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, iD.b);
+      for (const [c, ps] of dib) { bind(7, u.uDn, c.nT); bind(8, u.uHd, c.zT); gl.uniform4f(u.uDc, c.a[0], c.a[1], c.b[0], c.b[1]);
+        for (const p of ps) { const e = SD >> p.l; bind(9, u.uD, p.t); gl.uniform4fv(u.uDb, p.cx); gl.uniform1f(u.uDa, p.f); gl.uniform2f(u.uDl, Math.log2(90 / (k / (1 << p.l) / det.px)), Math.log2(90 / (core.tx[0] * (core.b[2] - core.b[0])))); gl.uniform3f(u.uC, p.i * e, p.j * e, e / (ND - 1)); gl.drawElements(gl.TRIANGLES, iD.n, gl.UNSIGNED_SHORT, 0); } } }
+    const u = terra(pT);
+    for (const g of [core, ring]) { malla(u, g);
       const dq = (c) => Math.hypot((c.a[0] + c.b[0]) / 2 - V.e[0], (c.a[1] + c.b[1]) / 2 - V.e[1]); g.ch.sort((a, b) => dq(a) - dq(b));
-      for (const c of g.ch) { if (pl.some((p) => p[0] * (p[0] > 0 ? c.b[0] : c.a[0]) + p[1] * (p[1] > 0 ? c.b[1] : c.a[1]) + p[2] * (p[2] > 0 ? c.b[2] : c.a[2]) + p[3] < 0)) continue;
+      for (const c of g.ch) { if (dib?.has(c) || fora(pl, c.a, c.b)) continue;
         const d = Math.hypot(Math.max(c.a[0] - V.e[0], 0, V.e[0] - c.b[0]), Math.max(c.a[1] - V.e[1], 0, V.e[1] - c.b[1]), Math.max(0, V.e[2] - c.b[2])) * QL.lod / (g.ring ? 3.6 : 1) * (cam.fov / 42); const l = d < 6500 ? 0 : d < 15000 ? 1 : d < 34000 ? 2 : 3;
         gl.uniform3f(u.uC, c.i, c.j, 1 << l); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, IDX[l].b); gl.drawElements(gl.TRIANGLES, IDX[l].n, gl.UNSIGNED_SHORT, 0); } }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); const px = [2 / W, 2 / H], dp = Math.min(devicePixelRatio || 1, QL.dpr);
@@ -279,6 +356,11 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
     avanca(n = 40, dt = .05) { if (!V) resize(); for (let i = 0; i < n; i++) { T += dt; vent(dt); } return m; },
     // resolució màxima (píxels de pantalla per píxel CSS): per abaixar-la si l'aparell va just
     resolucio(d) { QL.dpr = d; resize(); return m; },
+    // Imatge i relleu més fins de prop. imatge(caixa UTM, px, nivell, col, fila) i relleu(col, fila) tornen un URL, un Blob o una promesa;
+    // canvi() avisa que cal tornar a dibuixar. detall(null) ho treu
+    detall(o) { if (det) { for (const p of det.cua) p.ac.abort(); for (const p of det.tex) gl.deleteTexture(p.t); for (const c of det.tros) { if (c.zT) { gl.deleteTexture(c.zT); gl.deleteTexture(c.nT); } c.zs = c.zp = c.zT = c.nT = c.arrel = null; } } det = null;
+      if (o) { const tros = []; for (const c of core.ch) tros[c.j / Q * 16 + c.i / Q] = c; const fluix = qualitat === 'baixa'; det = { px: fluix ? 640 : 1024, nivells: 3, max: fluix ? 26 : 48, trossos: fluix ? 16 : 40, alhora: fluix ? 4 : 6, abast: 10000, ...o, tros, tex: [], cua: [], vol: 0, mal: 0, im: 0, falten: 0 }; } return m; },
+    get falten() { return det ? det.falten + det.vol : 0; },
     render, start() { if (!raf) { last = 0; raf = requestAnimationFrame(loop); } return m; }, stop() { cancelAnimationFrame(raf); raf = 0; return m; },
     dispose() { dead = true; m.stop(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };

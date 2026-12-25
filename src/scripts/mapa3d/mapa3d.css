@@ -26,6 +26,8 @@
 .m3 .is-st.is-off:not(.is-sel) { background: rgb(12 24 40 / 0.6); color: var(--t2); }
 .m3-lab > i { position: absolute; left: 50%; top: 100%; width: 2px; height: var(--s, 0); margin-left: -1px; background: #fff; box-shadow: 0 0 3px rgb(9 19 33 / 0.6); }
 .m3-lab > i::after { content: ''; position: absolute; left: -3px; bottom: -4px; width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgb(9 19 33 / 0.5); }
+.is-near .is-st:not(.is-dot) > i::after { display: none; }
+.is-near .is-st:not(.is-dot) > i { background: linear-gradient(#fff, transparent); box-shadow: none; }
 .is-far .is-st:not(.is-sel) .n { display: none; }
 .is-far .is-st:not(.is-sel) b { border-radius: 7px; }
 .is-far:is([data-layer='relleu'], [data-layer='neu']) .is-st:not(.is-sel) .n { display: block; }

@@ -4,6 +4,7 @@
 //
 // Les estacions surten en un lloc aproximat (src/lib/mapa3d-llocs.json): l'Oriol no vol que se sàpiga on són exactament.
 import { crea3d } from './motor.js';
+import { orto, relief } from './detall.js';
 import { createCamera } from './camera.js';
 import { at, local } from './hores.js';
 import { altGrid, reach, tempAt, freezing, paintTemp, paintGust, paintRain, windField } from './camps.js';
@@ -82,7 +83,7 @@ export async function mount(root, opts) {
   const fx = fc.getContext('2d'), img = fx.createImageData(GW, GH);
 
   let set = null, cur = null, T = 0, layer = opts.start?.layer || 'relleu', sel = null, spot = null, playing = false, tour = 0;
-  let cota = 1600, snowMode = 'real', dirty = true, fieldAt = -1;
+  let cota = 1600, snowMode = 'real', dirty = true, fieldAt = -1, near = 0;
   const list = () => set?.stations || stations;
   const place = (s) => cur?.st?.[s.id] || {};
 
@@ -92,9 +93,10 @@ export async function mount(root, opts) {
   const cam = createCamera(root, motor, {
     bounds: [BB[0] + 1500, BB[1] + 1500, BB[2] - 1500, BB[3] - 1500],
     start: opts.view || (root.clientWidth < root.clientHeight ? { x: 401500, y: 4678500, az: 296, pitch: 27, dist: 27000 } : { x: 402500, y: 4678800, az: 350, pitch: 19, dist: 21500 }),
-    minDist: 1400, maxDist: 52000,
+    minDist: 700, maxDist: 52000,
     onMove: (c) => {
       dirty = true;
+      if (near !== nearness(c)) zones(c);
       motor.set({ haze: clamp(c.dist / 8500, 1, 7) });
       $('.m3-comp g').setAttribute('transform', `rotate(${-c.az} 20 20)`);
       $('[data-t=dalt]').setAttribute('aria-pressed', c.pitch > 70);
@@ -102,6 +104,18 @@ export async function mount(root, opts) {
     onUser: () => stopTour(),
     onTap: tap,
   });
+
+  // De prop, la foto aèria i el relleu fi. Qui té activat l'estalvi de dades es queda amb la imatge de base
+  if (!navigator.connection?.saveData) motor.detall({ imatge: orto, relleu: relief(base), ...opts.detail, canvi: () => { dirty = true; } });
+
+  // Zona aproximada de cada estació. De prop, amb la foto aèria al detall, l'etiqueta
+  // ja no assenyala cap punt i només es marca la zona de l'estació triada
+  function nearness(c) { return c.dist < 6000 ? 2 : c.dist < 16000 ? 1 : 0; }
+  function zones(c = cam.state) {
+    near = nearness(c);
+    root.classList.toggle('is-near', near === 2);
+    motor.areas(list() === stations ? stations.filter((s) => s.id === sel || near === 1).map((s) => ({ x: s.x, y: s.y, r: s.r, color: '#ffffff', alpha: s.id !== sel ? 0.14 : near === 2 ? 0.2 : 0.42 })) : []);
+  }
 
   // ---- etiquetes ----
   const els = new Map();
@@ -146,7 +160,7 @@ export async function mount(root, opts) {
     for (const q of [leg, card, $('.m3-tools'), $('.m3-lay'), $('.m3-h h1'), say]) if (!q.hidden) { const b = q.getBoundingClientRect(); if (b.width) boxes.push([b.left - o.left, b.top - o.top, b.right - o.left, b.bottom - o.top]); }
     const free = (x0, y0, x1, y1) => !boxes.some((b) => x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]);
     const alive = new Set(list().map((s) => s.id));
-    const st = list().map((s) => ({ s, k: s.id, p: motor.project(s.x, s.y, null) }));
+    const st = list().map((s) => { const p = motor.project(s.x, s.y, null); return { s, k: s.id, p: p.visible ? p : { ...p, visible: motor.project(s.x, s.y, motor.altitude(s.x, s.y) + 60).visible } }; }); // una roca petita no amaga l'estació
     st.sort((a, b) => (b.k === sel) - (a.k === sel) || (b.s.group === 'alta') - (a.s.group === 'alta') || a.p.dist - b.p.dist);
     for (const [k, e] of els) if (!k.startsWith('p:') && !alive.has(k)) e.b.style.display = 'none';
     for (const { s, k, p } of st) {
@@ -239,7 +253,7 @@ export async function mount(root, opts) {
       on = mx >= 0.1 && paintRain(img, grid, mask, q, mx);
     }
     if (on) { fx.putImageData(img, 0, 0); motor.field({ source: fc, bbox: BB, opacity: { temp: 0.5, vent: 0.34, pluja: 0.6 }[layer] }); } else motor.field(null);
-    motor.areas(list() === stations ? stations.filter((s) => s.id === sel || cam.state.dist < 16000).map((s) => ({ x: s.x, y: s.y, r: s.r, color: '#ffffff', alpha: s.id === sel ? 0.42 : 0.14 })) : []);
+    zones();
     texts();
     speak(fz);
     if (sel || spot) fillCard();
@@ -366,7 +380,7 @@ ${none ? '<p class="m3-off">Sense dades en aquesta hora</p>' : `<strong style="c
     scene();
     if (!move) return Promise.resolve();
     // Es mira l'estació des de la vall, amb la muntanya al darrere
-    const c = cam.state, d = clamp(c.dist, 5200, 9500);
+    const c = cam.state, d = clamp(c.dist, 3600, 8000);
     return cam.to({ x: s.x, y: s.y, dist: small ? d * 1.25 : d, pitch: clamp(c.pitch, 17, 32) });
   }
   function clearSpot() { spot = null; const e = els.get('spot'); if (e) { e.b.remove(); els.delete('spot'); } }
