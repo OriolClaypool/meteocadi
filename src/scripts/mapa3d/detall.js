@@ -2,16 +2,17 @@
 // Tot ho demana el navegador als serveis oberts de cada organisme, peça a peça i només del tros que es mira. Si un servei
 // falla, el mapa es queda amb la imatge i el relleu de base.
 //
-// Foto: ICGC a Catalunya, IGN a França i Govern d'Andorra a Andorra. Relleu fi: el del repositori a la zona central i on
-// s'ajunten dos països o hi ha Andorra; a la resta, el model de 5 m de l'ICGC i l'RGE ALTI de l'IGN. D'on surt cada bloc ho
-// diu l'índex de cada zona (public/3d/pirineu/<zona>/index.json), fet a partir del que cobreix de debò cada servei.
-// Llicències: ICGC i Govern d'Andorra, CC BY 4.0; IGN, Licence Ouverte 2.0. Es citen al peu del mapa.
+// Foto: ICGC a Catalunya, IGN a França, IGN d'Espanya (PNOA) a la ratlla amb l'Aragó i Govern d'Andorra a Andorra. Relleu fi:
+// el del repositori a la zona central i on s'ajunten dos països o hi ha Andorra o l'Aragó; a la resta, el model de 5 m de
+// l'ICGC i l'RGE ALTI de l'IGN. D'on surt cada bloc ho diu l'índex de cada zona (public/3d/pirineu/<zona>/index.json), fet a partir del que cobreix de debò cada servei.
+// Llicències: ICGC, IGN d'Espanya i Govern d'Andorra, CC BY 4.0; IGN, Licence Ouverte 2.0. Es citen al peu del mapa.
 import { toLatLng } from './utm.js';
 
 const q = '&service=WMS&version=1.3.0&request=GetMap&styles=&format=image/jpeg';
 const WMS = {
   i: `https://geoserveis.icgc.cat/servei/catalunya/orto-territorial/wms?layers=ortofoto_color_vigent&crs=EPSG:25831${q}`,
   f: `https://data.geopf.fr/wms-r/wms?layers=HR.ORTHOIMAGERY.ORTHOPHOTOS&crs=EPSG:32631${q}`,
+  e: `https://www.ign.es/wms-inspire/pnoa-ma?layers=OI.OrthoimageCoverage&crs=EPSG:25831${q}`,
   a: `https://sig.govern.ad/server/services/IDE/ortofotos/MapServer/WMSServer?layers=7&crs=EPSG:25831${q}`, // Orto2025
 };
 const RELLEU_F = 'https://data.geopf.fr/wms-r/wms?layers=ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES&crs=EPSG:32631&service=WMS&version=1.3.0&request=GetMap&styles=normal&format=image/x-bil;bits=32';
