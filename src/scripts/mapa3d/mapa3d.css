@@ -10,10 +10,19 @@
 .m3-labs { overflow: hidden; }
 .m3-top { position: absolute; z-index: 4; inset: 0 0 auto; padding: 16px 20px 44px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px 24px; background: linear-gradient(rgb(9 19 33 / 0.62), rgb(9 19 33 / 0)); pointer-events: none; cursor: default; }
 .m3-top > * { pointer-events: auto; }
-.m3-h { pointer-events: none; text-shadow: 0 1px 10px rgb(9 19 33 / 0.6); }
+.m3-h { min-width: 0; pointer-events: none; text-shadow: 0 1px 10px rgb(9 19 33 / 0.6); }
 .m3 h1, .m3 h2, .m3 strong, .m3-now b { font-family: var(--f-head, 'Schibsted Grotesk Variable', system-ui, sans-serif); }
 .m3 h1 { margin: 0; font-size: 25px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.15; }
 .m3-say { margin: 4px 0 0; font-size: 16px; }
+.m3-fil { display: flex; align-items: center; gap: 2px 10px; margin: 8px 0 0 -2px; }
+.m3 .m3-key { display: flex; align-items: center; gap: 7px; min-height: 34px; padding: 4px 6px; border-radius: 7px; font-size: 13.5px; text-align: left; text-shadow: inherit; pointer-events: auto; }
+.m3-key svg { flex: none; }
+.m3-key[aria-pressed='false'] { color: var(--t2); }
+/* Si no hi caben totes les zones, la fila es desplaça */
+.m3-vs { display: flex; gap: 2px; min-width: 0; padding: 3px; overflow-x: auto; scrollbar-width: none; background: var(--n); border-radius: 10px; text-shadow: none; pointer-events: auto; }
+.m3-vs::-webkit-scrollbar { display: none; }
+.m3-vs button { flex: none; height: 34px; padding: 0 12px; border-radius: 7px; font-size: 14px; font-weight: 500; }
+.m3-vs button:hover { background: #ffffff1f; }
 .m3-lay { display: flex; gap: 2px; padding: 4px; background: var(--n); border-radius: 12px; }
 .m3-lay button { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 11px; border-radius: 9px; font-weight: 500; color: var(--t2); }
 .m3-lay button:hover { color: #fff; }
@@ -24,10 +33,17 @@
 .is-st .n { padding: 0 8px 0 9px; font-weight: 500; }
 .is-st b { display: inline-flex; align-items: center; gap: 4px; min-width: 40px; justify-content: center; padding: 0 8px; border-radius: 0 7px 7px 0; font-size: 14.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .m3 .is-st.is-off:not(.is-sel) { background: rgb(12 24 40 / 0.6); color: var(--t2); }
+/* Estacions del Meteocat: rombe groc i etiqueta més petita, perquè no es confonguin amb les nostres */
+.m3 .m3-lab.is-x { font-size: 12px; line-height: 22px; background: rgb(12 24 40 / 0.72); box-shadow: inset 0 0 0 1px rgb(255 209 102 / 0.45); }
+.is-x .n { padding: 0 6px 0 7px; font-weight: 450; }
+.is-x b { min-width: 32px; padding: 0 6px; font-size: 13px; }
 .m3-lab > i { position: absolute; left: 50%; top: 100%; width: 2px; height: var(--s, 0); margin-left: -1px; background: #fff; box-shadow: 0 0 3px rgb(9 19 33 / 0.6); }
 .m3-lab > i::after { content: ''; position: absolute; left: -3px; bottom: -4px; width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgb(9 19 33 / 0.5); }
-.is-near .is-st:not(.is-dot) > i::after { display: none; }
-.is-near .is-st:not(.is-dot) > i { background: linear-gradient(#fff, transparent); box-shadow: none; }
+.m3 .is-x.is-dot { box-shadow: none; }
+.m3-lab.is-x > i { width: 1.5px; background: #ffd166; }
+.m3-lab.is-x > i::after { border-radius: 1px; transform: rotate(45deg); background: #ffd166; }
+.is-near .is-st:not(.is-dot, .is-x) > i::after { display: none; }
+.is-near .is-st:not(.is-dot, .is-x) > i { background: linear-gradient(#fff, transparent); box-shadow: none; }
 .is-far .is-st:not(.is-sel) .n { display: none; }
 .is-far .is-st:not(.is-sel) b { border-radius: 7px; }
 .is-far:is([data-layer='relleu'], [data-layer='neu']) .is-st:not(.is-sel) .n { display: block; }
@@ -70,6 +86,7 @@
 .m3-card header p { margin: 2px 0 0; color: var(--t2); }
 .m3-card header button { width: 40px; height: 40px; margin: -8px -10px 0 0; display: grid; place-items: center; flex: none; }
 .m3-card strong { display: block; margin: 8px 0 6px; font-size: 50px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; }
+.m3-card .m3-lec { margin: 0 0 2px; color: var(--t2); }
 .m3-card dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0 6px; }
 .m3-card dt { font-size: 13px; color: var(--t2); }
 .m3-card dd { margin: 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -106,6 +123,9 @@
 .m3-load div { width: 220px; height: 4px; background: #ffffff26; border-radius: 2px; overflow: hidden; }
 .m3-load i { display: block; width: 0; height: 100%; background: #fff; transition: width 0.3s; }
 
+@media (min-width: 1021px) and (max-width: 1340px) {
+  .m3-key .ll { display: none; }
+}
 @media (max-width: 1020px) {
   .m3-top { flex-direction: column; align-items: stretch; padding: 12px 14px 34px; gap: 10px; }
   .m3-lay { align-self: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
@@ -114,6 +134,11 @@
 @media (max-width: 760px) {
   .m3 h1 { font-size: 20px; }
   .m3-say { font-size: 14.5px; }
+  .m3-fil { margin-top: 5px; justify-content: space-between; }
+  .m3-vs { padding: 2px; }
+  .m3-vs button { height: 32px; padding: 0 9px; font-size: 13px; }
+  .m3 .m3-key { flex: none; font-size: 12.5px; white-space: nowrap; }
+  .m3-key .ll { display: none; }
   .m3-lay { align-self: stretch; justify-content: space-between; }
   .m3-lay button { flex: 1 0 auto; flex-direction: column; justify-content: center; gap: 1px; height: 48px; padding: 0 6px; font-size: 12px; }
   .m3-lay svg { width: 18px; height: 18px; }
@@ -137,6 +162,11 @@
   .m3-top { flex-direction: row; justify-content: space-between; align-items: flex-start; padding: 8px 12px 24px; }
   .m3 h1 { font-size: 17px; }
   .m3-say { margin-top: 1px; font-size: 13.5px; }
+  .m3-fil { margin-top: 3px; }
+  .m3-vs { padding: 2px; }
+  .m3-vs button { height: 28px; padding: 0 9px; font-size: 13px; }
+  .m3 .m3-key { flex: none; font-size: 12px; min-height: 28px; padding-block: 0; }
+  .m3-key .ll { display: none; }
   .m3-lay { align-self: flex-start; flex: none; }
   .m3-lay button { flex: none; flex-direction: row; gap: 6px; height: 40px; padding: 0 9px; font-size: 13px; }
   .m3-time { grid-template-columns: auto auto minmax(120px, 1fr) auto; gap: 2px 12px; padding: 6px 12px 4px; }

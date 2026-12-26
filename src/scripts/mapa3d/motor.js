@@ -7,6 +7,8 @@ const O = [403000, 4679500];
 // Pobles amb llum de nit: x, y, radi, intensitat
 const POBLES = [[406102,4678494,430,.62],[407500,4676255,420,0.8],[415395,4677377,460,0.8],[408725,4675239,220,0.5],[389435,4676904,300,0.6],[395694,4675976,200,0.4],[402422,4673103,240,0.4],[406949,4690699,320,0.5],[408199,4691793,560,0.8],[411821,4698188,1300,1],[399304,4691694,520,0.8],[413256,4687842,500,0.5],[418952,4681666,200,0.4],[404499,4661858,1200,1]];
 const CN = [1025, 833], RN = [641, 513], Q = 64;
+// Zones de fora de la central: la mateixa graella de blocs (Q caselles, BW × BH metres), comptats des de la seva cantonada nord-oest
+const BW = (CORE[2] - CORE[0]) / 16, BH = (CORE[3] - CORE[1]) / 13;
 // Detall: cada tros de Q × Q caselles (uns 2 km) té, a part, un relleu de SD × SD intervals (uns 5 m), amb una mostra de marge per banda
 const SD = 384, SM = SD + 3, ND = 97;
 
@@ -66,16 +68,19 @@ const FT = `#version 300 es
 precision highp float;precision highp sampler2D;
 in vec3 P;in vec2 U;out vec4 o;
 uniform sampler2D uA,uNo,uK,uSh,uF,uR,uSm;uniform vec3 uCam;uniform vec4 uBox,uFb,uCore;uniform vec2 uTx;uniform float uEx,uRing,uHaze,uFo,uRo,uFz,uFzA,uSl,uSm1,uSc,uFresh,uExp,uFzF,uQ,uCe;
-uniform sampler2D uD,uDn;uniform vec4 uDb,uDc;uniform vec2 uDl;uniform float uDa;
+uniform sampler2D uD,uDn,uOc;uniform vec4 uDb,uDc,uOq;uniform vec2 uDl;uniform float uDa,uVora,uMx;
 uniform vec4 uAr[24];uniform vec4 uAc[24];uniform int uAn;uniform vec4 uTw[14];uniform float uNit;
 ${NOISE}${SKY}
+bool ple(vec2 p){ivec2 b=ivec2(floor(vec2(p.x-uOq.x,uOq.y-p.y)/uOq.zw));ivec2 n=textureSize(uOc,0);return b.x>=0&&b.y>=0&&b.x<n.x&&b.y<n.y&&texelFetch(uOc,b,0).r>.5;}
 void main(){
  if(uRing>.5&&P.x>uCore.x+40.&&P.x<uCore.z-40.&&P.y>uCore.y+40.&&P.y<uCore.w-40.)discard;
+ // a sota dels trossos de fora de la zona central, que ja dibuixen el seu terreny; i els que acaben d'arribar surten de mica en mica
+ if(uRing>.5&&uOq.z>0.&&ple(P.xy+40.)&&ple(P.xy-40.)&&ple(P.xy+vec2(40,-40))&&ple(P.xy+vec2(-40,40)))discard;
+ if(uMx<1.&&h21(floor(gl_FragCoord.xy)*.37)>=uMx)discard;
  vec3 v=uCam-vec3(P.xy,P.z*uEx);float D=length(v);v/=D;
  vec3 c=texture(uA,U).rgb;vec3 n=texture(uNo,U).rgb*2.-1.;
  // peça de detall: la foto aèria, amb el to general de la imatge de base, i el pendent del relleu fi
- if(uDa>0.){vec2 w=(P.xy-uDb.xy)/(uDb.zw-uDb.xy);w.y=1.-w.y;vec3 d=texture(uD,w).rgb;
-  vec3 lo=textureLod(uD,w,uDl.x).rgb;d=(lo+(d-lo)*.88)*mix(vec3(1),clamp((textureLod(uA,U,uDl.y).rgb+.03)/(lo+.03),.5,1.9),.85);c=mix(c,d,uDa);
+ if(uDa>0.){vec2 w=(P.xy-uDb.xy)/(uDb.zw-uDb.xy);w.y=1.-w.y;vec4 dq=texture(uD,w),lq=textureLod(uD,w,uDl.x);vec3 d=dq.rgb,lo=lq.rgb/max(lq.a,.05);d=(lo+(d-lo)*.88)*mix(vec3(1),clamp((textureLod(uA,U,uDl.y).rgb+.03)/(lo+.03),.5,1.9),.85);c=mix(c,d,uDa*dq.a);
   vec2 e=(P.xy-uDc.xy)/(uDc.zw-uDc.xy);e.y=1.-e.y;n=mix(n,texture(uDn,(e*384.+.5)/385.).rgb*2.-1.,uDa);}
  float lr=dot(c,vec3(.3,.59,.11));n.xy*=uEx;
  // detall fi: relleu de la pròpia imatge i textura de bosc, només de prop
@@ -115,7 +120,7 @@ void main(){
  if(uFzA>0.){float q=P.z-uFz,l=1.-smoothstep(uFzF,uFzF+1.1,abs(q)/max(fw,.05));col=mix(col,vec3(1.05),l*uFzA*(1.-smoothstep(26000.,42000.,D))*(1.-smoothstep(45.,110.,fw)));}
  // aire
  float hk=1./2600.,dz=(P.z*uEx-uCam.z);float fg=exp(-max(uCam.z-900.,0.)*hk);float qz=dz*hk;fg*=abs(qz)<.001?1.:(1.-exp(-qz))/qz;float hz=1.-exp(-pow(D*fg/uHaze,1.15));
- if(uRing>.5){vec2 e=min(P.xy-uBox.xy,uBox.zw-P.xy);hz=max(hz,1.-smoothstep(0.,7000.,min(e.x,e.y)));}
+ if(uRing>.5){vec2 e=min(P.xy-uBox.xy,uBox.zw-P.xy);hz=max(hz,uVora*(1.-smoothstep(0.,7000.,min(e.x,e.y))));}
  vec3 dir=-v;vec3 fc=mix(uHz,skyBase(normalize(vec3(dir.xy,max(dir.z,0.)+.03))),.6);
  if(uCe>0.){float w=(fbm(P.xy/1500.+vec2(uT*.02,0),4)-.5)*620.;col=mix(col,mix(uHz,uZe,.35)*.92,smoothstep(-190.,230.,P.z-uCe+w)*.93);}
  col=mix(col,fc,hz);
@@ -132,12 +137,16 @@ void main(){vec3 d=normalize(uR*vec3(q*uTan,-1.));vec3 c=skyBase(d);
   k=mix(k,1.,smoothstep(.85,1.,uCloud)*.8);c=mix(c,cc,k*smoothstep(.0,.14,d.z)*.94);}
  float st=(1.-uDay)*(1.-uCloud);if(st>.35&&d.z>.03){vec2 e=d.xy/(d.z+.4)*150.;vec2 g=floor(e);float s=h21(g);c+=vec3(.8,.9,1.)*step(.985,s)*(1.-smoothstep(.05,.32,length(fract(e)-.5)))*(st-.35)*.42*h21(g+3.)*smoothstep(.03,.25,d.z);}
  c*=uExp;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);o=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1);}`;
-// ombres: es marxa pel relleu cap al sol
+// ombres: es marxa pel relleu cap al sol, fins que el raig passa per sobre del cim més alt (l'Aneto, 3.404 m)
 const FSH = `#version 300 es
 precision highp float;precision highp sampler2D;in vec2 q;out vec4 o;uniform sampler2D uH;uniform vec2 uCell;uniform vec3 uSun;uniform ivec2 uN;uniform float uEx;
+uniform sampler2D uH2,uH3;uniform vec4 uB1,uB2,uB3;uniform ivec2 uN2,uN3;uniform float uFb;
+float Hr(sampler2D h,vec4 b,ivec2 n,vec2 p){vec2 u=vec2(p.x-b.x,b.w-p.y)/(b.zw-b.xy);if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return -1e4;u*=vec2(n-1);vec2 f=fract(u);ivec2 i=ivec2(floor(u)),m=n-1;return mix(mix(texelFetch(h,min(i,m),0).r,texelFetch(h,min(i+ivec2(1,0),m),0).r,f.x),mix(texelFetch(h,min(i+ivec2(0,1),m),0).r,texelFetch(h,min(i+1,m),0).r,f.x),f.y);}
+// fora del tros: l'entorn i, més enllà, l'horitzó (si ja hi és)
+float H2(vec2 g){vec2 p=vec2(mix(uB1.x,uB1.z,g.x/float(uN.x-1)),mix(uB1.w,uB1.y,g.y/float(uN.y-1)));float r=Hr(uH2,uB2,uN2,p);return r<-9e3&&uFb>1.5?Hr(uH3,uB3,uN3,p):r;}
 float H(vec2 g){vec2 f=fract(g);ivec2 i=ivec2(floor(g)),m=uN-1;return mix(mix(texelFetch(uH,clamp(i,ivec2(0),m),0).r,texelFetch(uH,clamp(i+ivec2(1,0),ivec2(0),m),0).r,f.x),mix(texelFetch(uH,clamp(i+ivec2(0,1),ivec2(0),m),0).r,texelFetch(uH,clamp(i+1,ivec2(0),m),0).r,f.x),f.y);}
 void main(){vec2 u=q*.5+.5;vec2 g=u*vec2(uN-1);float z=H(g)*uEx+6.;float l=length(uSun.xy);vec2 d=uSun.xy/l;float sl=uSun.z/l;float s=1.;float t=uCell.x*.9;
- for(int i=0;i<70;i++){vec2 p=g+vec2(d.x,-d.y)*t/uCell;if(p.x<0.||p.y<0.||p.x>float(uN.x-1)||p.y>float(uN.y-1))break;float r=z+sl*t-H(p)*uEx;s=min(s,.5+r/(t*.035+4.));if(s<=0.)break;t*=1.065;t+=uCell.x*.35;}
+ for(int i=0;i<70;i++){if(z+sl*t>3420.*uEx+.0175*t+6.)break;vec2 p=g+vec2(d.x,-d.y)*t/uCell;if(p.x<0.||p.y<0.||p.x>float(uN.x-1)||p.y>float(uN.y-1)){if(uFb<.5)break;float r=z+sl*t-H2(p)*uEx;s=min(s,.5+r/(t*.035+12.));if(s<=0.)break;t*=1.09;t+=uCell.x*.35;continue;}float r=z+sl*t-H(p)*uEx;s=min(s,.5+r/(t*.035+4.));if(s<=0.)break;t*=1.065;t+=uCell.x*.35;}
  o=vec4(clamp(s,0.,1.));}`;
 // segments (vent, pluja i neu): cintes d'amplada constant en píxels
 const VW = `#version 300 es
@@ -200,14 +209,14 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
   const maxT = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const im = (b) => tex(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b), { mip: true });
   const hT = (h, n) => tex(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, n[0], n[1], 0, gl.RED, gl.FLOAT, h), { f: gl.NEAREST });
-  const nT = (h, n, b) => { const [w, l] = n, dx = (b[2] - b[0]) / (w - 1), dy = (b[3] - b[1]) / (l - 1), o = new Uint8Array(w * l * 4); for (let y = 0; y < l; y++) for (let x = 0; x < w; x++) { const i = y * w + x, a = h[y * w + Math.max(0, x - 1)], c = h[y * w + Math.min(w - 1, x + 1)], d = h[Math.max(0, y - 1) * w + x], e = h[Math.min(l - 1, y + 1) * w + x]; const nx = (a - c) / (2 * dx), ny = (e - d) / (2 * dy), q = Math.hypot(nx, ny, 1); o[i * 4] = (nx / q * .5 + .5) * 255; o[i * 4 + 1] = (ny / q * .5 + .5) * 255; o[i * 4 + 2] = (1 / q * .5 + .5) * 255; o[i * 4 + 3] = 255; } return tex(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, l, 0, gl.RGBA, gl.UNSIGNED_BYTE, o), { mip: true }); };
-  const mk = (h, n, b, a, k, ring) => { const s = tex(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, n[0], n[1], 0, gl.RED, gl.UNSIGNED_BYTE, null)), fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, s, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const nT = (h, n, b) => { const [w, l] = n, dx = (b[2] - b[0]) / (w - 1), dy = (b[3] - b[1]) / (l - 1), o = new Uint8Array(w * l * 4); for (let y = 0; y < l; y++) for (let x = 0; x < w; x++) { const i = y * w + x, a = h[y * w + Math.max(0, x - 1)], c = h[y * w + Math.min(w - 1, x + 1)], d = h[Math.max(0, y - 1) * w + x], e = h[Math.min(l - 1, y + 1) * w + x]; const nx = (a - c) / ((x && x < w - 1 ? 2 : 1) * dx), ny = (e - d) / ((y && y < l - 1 ? 2 : 1) * dy), q = Math.hypot(nx, ny, 1); o[i * 4] = (nx / q * .5 + .5) * 255; o[i * 4 + 1] = (ny / q * .5 + .5) * 255; o[i * 4 + 2] = (1 / q * .5 + .5) * 255; o[i * 4 + 3] = 255; } return tex(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, l, 0, gl.RGBA, gl.UNSIGNED_BYTE, o), { mip: true }); };
+  const mk = (h, n, b, a, k, ring, gi = 0, gj = 0) => { const s = tex(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, n[0], n[1], 0, gl.RED, gl.UNSIGNED_BYTE, null)), fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, s, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     const box = [b[0] - O[0], b[1] - O[1], b[2] - O[0], b[3] - O[1]], ch = []; const cx = (b[2] - b[0]) / (n[0] - 1), cy = (b[3] - b[1]) / (n[1] - 1);
-    for (let j = 0; j < n[1] - 1; j += Q) for (let i = 0; i < n[0] - 1; i += Q) { let lo = 9e9, hi = -9e9; for (let y = j; y <= Math.min(n[1] - 1, j + Q); y += 2) for (let x = i; x <= Math.min(n[0] - 1, i + Q); x += 2) { const z = h[y * n[0] + x]; if (z < lo) lo = z; if (z > hi) hi = z; } const x0 = box[0] + i * cx, y1 = box[3] - j * cy; ch.push({ i, j, a: [x0, y1 - Q * cy, (lo - 140) * EX], b: [x0 + Q * cx, y1, hi * EX] }); }
-    return { h, n, b, box, cx, cy, ch, ring, hT: hT(h, n), nT: nT(h, n, b), aT: a, kT: k, sT: s, fb, tx: null }; };
+    for (let j = 0; j < n[1] - 1; j += Q) for (let i = 0; i < n[0] - 1; i += Q) { let lo = 9e9, hi = -9e9; for (let y = j; y <= Math.min(n[1] - 1, j + Q); y += 2) for (let x = i; x <= Math.min(n[0] - 1, i + Q); x += 2) { const z = h[y * n[0] + x]; if (z < lo) lo = z; if (z > hi) hi = z; } const x0 = box[0] + i * cx, y1 = box[3] - j * cy; ch.push({ i, j, gi: gi + i / Q, gj: gj + j / Q, a: [x0, y1 - Q * cy, (lo - 140) * EX], b: [x0 + Q * cx, y1, hi * EX] }); }
+    const g = { h, n, b, box, cx, cy, ch, ring, idx: ch.slice(), nx: (n[0] - 1) / Q, f: 1, sV: -1, hT: hT(h, n), nT: nT(h, n, b), aT: a, kT: k, sT: s, fb, tx: null }; for (const c of ch) c.g = g; return g; };
   const aC = im(iA), aR = im(iB);
   const core = mk(hC, CN, CORE, aC, im(iK), 0), ring = mk(hR, RN, RING, aR, im(iKb), 1);
-  core.tx = [1 / iA.width, 1 / iA.height]; ring.tx = [1 / iB.width, 1 / iB.height];
+  core.tx = [1 / iA.width, 1 / iA.height]; ring.tx = [1 / iB.width, 1 / iB.height]; for (const g of [core, ring]) g.mpp = (g.b[2] - g.b[0]) * g.tx[0];
   // índexs per nivell de detall (pas 1, 2, 4, 8) amb faldó
   const IDX = [1, 2, 4, 8].map((s) => { const a = [], v = (x, y) => y * 65 + x; for (let y = 0; y < 64; y += s) for (let x = 0; x < 64; x += s) a.push(v(x, y), v(x, y + s), v(x + s, y), v(x + s, y), v(x, y + s), v(x + s, y + s));
     for (let e = 0; e < 4; e++) for (let k = 0; k < 64; k += s) { const g = (q) => e === 0 ? v(q, 0) : e === 1 ? v(64, q) : e === 2 ? v(q, 64) : v(0, q), z = (q) => 4225 + e * 65 + q; a.push(g(k), g(k + s), z(k), z(k), g(k + s), z(k + s)); }
@@ -222,14 +231,19 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
   const RN0 = qualitat === 'baixa' ? 4500 : 12000, rB = gl.createBuffer(), vR = gl.createVertexArray(), rA = new Float32Array(RN0 * 4).map(Math.random); gl.bindVertexArray(vR); gl.bindBuffer(gl.ARRAY_BUFFER, rB); gl.bufferData(gl.ARRAY_BUFFER, rA, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0); gl.vertexAttribDivisor(0, 1); gl.bindVertexArray(null);
   const lB = gl.createBuffer(), vL = gl.createVertexArray(); let lin = null; gl.bindVertexArray(vL); gl.bindBuffer(gl.ARRAY_BUFFER, lB); [[0, 4, 0], [1, 4, 16], [2, 3, 32], [3, 3, 44]].forEach(([l, n, of]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 56, of); gl.vertexAttribDivisor(l, 1); }); gl.bindVertexArray(null);
   const blank = () => tex(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)));
-  const fT = blank(), rT = blank();
+  const fT = blank(), rT = blank(), oT = blank();
 
   // ---------- estat ----------
   const st = { sol: { az: 180, alt: 24 }, freezing: null, snowLine: 1800, snowMode: 'real', snowfall: 0, fresca: 0, sostre: 0, cotaFlocs: null, cintes: true, rain: 0, wind: null, clouds: 0.2, haze: 1, exposure: 1 };
-  let cam = { x: 406500, y: 4680000, z: null, az: 0, pitch: 14, dist: 9000, fov: 42 }, V = null, field = null, ramp = null, ars = [], cbs = [], raf = 0, last = 0, T = 0, det = null, shOK = false, W = 1, H = 1, dead = false;
-  const alt = (x, y) => { for (const g of [core, ring]) { const fx = (x - g.b[0]) / g.cx, fy = (g.b[3] - y) / g.cy; if (fx < 0 || fy < 0 || fx >= g.n[0] - 1 || fy >= g.n[1] - 1) continue; const i = fx | 0, j = fy | 0; if (det && !g.ring) { const c = det.tros[(j >> 6) * 16 + (i >> 6)]; if (c.zs) { const p = (fx - c.i) * 6 + 1, q = (fy - c.j) * 6 + 1, u = p | 0, v = q | 0, r = v * SM + u, s = p - u, t = q - v, z = c.zs; return (z[r] * (1 - s) + z[r + 1] * s) * (1 - t) + (z[r + SM] * (1 - s) + z[r + SM + 1] * s) * t; } }
-    const a = fx - i, b = fy - j, k = j * g.n[0] + i, h = g.h; return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + g.n[0]] * (1 - a) + h[k + g.n[0] + 1] * a) * b; } return null; };
-  const altS = (x, y) => { const g = ring, fx = (x - g.b[0]) / g.cx, fy = (g.b[3] - y) / g.cy; if (fx < 1 || fy < 1 || fx >= g.n[0] - 3 || fy >= g.n[1] - 3) return null; const i = fx | 0, j = fy | 0, a = fx - i, b = fy - j, s = (p, q) => { const k = q * g.n[0] + p; return Math.max(g.h[k], (g.h[k - 1] + g.h[k + 1] + g.h[k - g.n[0]] + g.h[k + g.n[0]]) / 4); }; return (s(i, j) * (1 - a) + s(i + 1, j) * a) * (1 - b) + (s(i, j + 1) * (1 - a) + s(i + 1, j + 1) * a) * b; };
+  const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  let cam = { x: 406500, y: 4680000, z: null, az: 0, pitch: 14, dist: 9000, fov: 42 }, V = null, field = null, ramp = null, ars = [], cbs = [], raf = 0, last = 0, T = 0, det = null, zon = null, hor = null, shOK = false, shV = 0, W = 1, H = 1, dead = false;
+  const altG = (g, x, y) => { const fx = (x - g.b[0]) / g.cx, fy = (g.b[3] - y) / g.cy; if (fx < 0 || fy < 0 || fx >= g.n[0] - 1 || fy >= g.n[1] - 1) return null; const i = fx | 0, j = fy | 0;
+    if (det && !g.ring) { const c = g.idx[(j >> 6) * g.nx + (i >> 6)]; if (c.zs) { const p = (fx - c.i) * 6 + 1, q = (fy - c.j) * 6 + 1, u = p | 0, v = q | 0, r = v * SM + u, s = p - u, t = q - v, z = c.zs; return (z[r] * (1 - s) + z[r + 1] * s) * (1 - t) + (z[r + SM] * (1 - s) + z[r + SM + 1] * s) * t; } }
+    const a = fx - i, b = fy - j, k = j * g.n[0] + i, h = g.h; return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + g.n[0]] * (1 - a) + h[k + g.n[0] + 1] * a) * b; };
+  // El tros carregat on cau un punt de fora de la zona central
+  const trosA = (x, y) => { if (!zon) return null; const c = Math.floor((x - CORE[0]) / BW) - zon.o[0], r = Math.floor((CORE[3] - y) / BH) - zon.o[1]; return c < 0 || r < 0 || c >= zon.w || r >= zon.h ? null : zon.ocu[r * zon.w + c]; };
+  const alt = (x, y) => { let z = altG(core, x, y); if (z != null) return z; const g = trosA(x, y); if (g && (z = altG(g, x, y)) != null) return z; return altG(ring, x, y) ?? (hor?.g ? altG(hor.g, x, y) : null); };
+  const altS = (x, y) => { let g = ring; if (hor?.g && (x < g.b[0] + 500 || x > g.b[2] - 500 || y < g.b[1] + 500 || y > g.b[3] - 500)) g = hor.g; const fx = (x - g.b[0]) / g.cx, fy = (g.b[3] - y) / g.cy; if (fx < 1 || fy < 1 || fx >= g.n[0] - 3 || fy >= g.n[1] - 3) return null; const i = fx | 0, j = fy | 0, a = fx - i, b = fy - j, s = (p, q) => { const k = q * g.n[0] + p; return Math.max(g.h[k], (g.h[k - 1] + g.h[k + 1] + g.h[k - g.n[0]] + g.h[k + g.n[0]]) / 4); }; return (s(i, j) * (1 - a) + s(i + 1, j) * a) * (1 - b) + (s(i, j + 1) * (1 - a) + s(i + 1, j + 1) * a) * b; };
   function view() {
     const r = Math.PI / 180, tz = (cam.z ?? alt(cam.x, cam.y) ?? 800) * EX, a = cam.az * r, p = clamp(cam.pitch, 1, 89) * r, h = Math.cos(p) * cam.dist;
     const t = [cam.x - O[0], cam.y - O[1], tz]; const e = [t[0] - Math.sin(a) * h, t[1] - Math.cos(a) * h, tz + Math.sin(p) * cam.dist];
@@ -245,8 +259,8 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
     let ze = m([.045, .135, .40], [.12, .19, .38], low), hz = m([.33, .52, .80], [.86, .66, .52], low * low * .8); const g = [.42, .47, .54]; ze = m(ze, g.map((x) => x * .82), c * .8); hz = m(hz, [.62, .67, .73], c * .8); const pl = 1 - .42 * clamp(st.rain, 0, 1) * (st.snowLine > 1500 ? 1 : .35); ze = ze.map((x) => x * pl); hz = hz.map((x) => x * pl);
     const nz = [.006, .011, .030], nh = [.022, .034, .066]; const ll = clamp((-a - 4) / 6, 0, 1); if (ll) for (let i = 0; i < 3; i++) sun[i] += [.034, .046, .078][i] * ll * (1 - c * .6); return { day, sun, ze: m(nz, ze, day), hz: m(nh, hz, day) }; };
   const sunV = () => { const r = Math.PI / 180, nit = st.sol.alt < -4, a = (nit ? 118 : st.sol.az) * r, h = (nit ? 38 : Math.max(st.sol.alt, 1.2)) * r; return [Math.sin(a) * Math.cos(h), Math.cos(a) * Math.cos(h), Math.sin(h)]; };
-  function ombres() { const s = sunV(); gl.useProgram(pSh.p); gl.bindVertexArray(vao0); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.uniform3fv(pSh.u.uSun, s); gl.uniform1f(pSh.u.uEx, EX); gl.uniform1i(pSh.u.uH, 0); gl.activeTexture(gl.TEXTURE0);
-    for (const g of [core, ring]) { gl.bindFramebuffer(gl.FRAMEBUFFER, g.fb); gl.viewport(0, 0, g.n[0], g.n[1]); gl.bindTexture(gl.TEXTURE_2D, g.hT); gl.uniform2f(pSh.u.uCell, g.cx, g.cy); gl.uniform2i(pSh.u.uN, g.n[0], g.n[1]); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.bindFramebuffer(gl.FRAMEBUFFER, null); shOK = true; }
+  function ombres(L = [core, ring]) { const s = sunV(); gl.useProgram(pSh.p); gl.bindVertexArray(vao0); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.uniform3fv(pSh.u.uSun, s); gl.uniform1f(pSh.u.uEx, EX); gl.uniform1i(pSh.u.uH, 0); gl.uniform4fv(pSh.u.uB2, ring.box); gl.uniform2i(pSh.u.uN2, ...ring.n); const hg = hor?.g; bind(1, pSh.u.uH2, ring.hT); bind(2, pSh.u.uH3, (hg || ring).hT); if (hg) { gl.uniform4fv(pSh.u.uB3, hg.box); gl.uniform2i(pSh.u.uN3, ...hg.n); } gl.activeTexture(gl.TEXTURE0);
+    for (const g of L) { g.sV = shV; gl.uniform1f(pSh.u.uFb, g.ring ? 0 : hg ? 2 : 1); gl.uniform4fv(pSh.u.uB1, g.box); gl.bindFramebuffer(gl.FRAMEBUFFER, g.fb); gl.viewport(0, 0, g.n[0], g.n[1]); gl.bindTexture(gl.TEXTURE_2D, g.hT); gl.uniform2f(pSh.u.uCell, g.cx, g.cy); gl.uniform2i(pSh.u.uN, g.n[0], g.n[1]); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
   const bind = (u, l, t) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(l, u); };
   const skyU = (p, L, s) => { gl.uniform3fv(p.u.uSun, s); gl.uniform3fv(p.u.uSunC, L.sun); gl.uniform3fv(p.u.uHz, L.hz); gl.uniform3fv(p.u.uZe, L.ze); gl.uniform1f(p.u.uDay, L.day); gl.uniform1f(p.u.uCloud, st.clouds); gl.uniform1f(p.u.uT, T); };
   function wind(x, y) { const w = st.wind; if (!w) return null; if (w.u) { const [a, b, c, d] = w.bbox, i = clamp(Math.round((x - a) / (c - a) * (w.w - 1)), 0, w.w - 1), j = clamp(Math.round((d - y) / (d - b) * (w.h - 1)), 0, w.h - 1), k = j * w.w + i; return [w.u[k], w.v[k]]; } const r = w.dir * Math.PI / 180; return [-Math.sin(r) * w.speed, -Math.cos(r) * w.speed]; }
@@ -265,13 +279,13 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
   const fora = (pl, a, b) => pl.some((p) => p[0] * (p[0] > 0 ? b[0] : a[0]) + p[1] * (p[1] > 0 ? b[1] : a[1]) + p[2] * (p[2] > 0 ? b[2] : a[2]) + p[3] < 0);
   const lluny = (a, b) => Math.hypot(Math.max(a[0] - V.e[0], 0, V.e[0] - b[0]), Math.max(a[1] - V.e[1], 0, V.e[1] - b[1]), Math.max(0, V.e[2] - b[2]));
   const pesa = (c, l, i, j) => { const s = 1 << l, w = (c.b[0] - c.a[0]) / s, h = (c.b[1] - c.a[1]) / s, x = c.a[0] + i * w, y = c.b[1] - (j + 1) * h; return { c, l, i, j, a: [x, y, c.a[2]], b: [x + w, y + h, c.b[2] + 60], st: 0, t: null, us: 0, fills: null }; };
-  const porta = async (q, signal) => { q = await q; if (q instanceof Blob) return q; const r = await fetch(q, { signal }); if (!r.ok) throw new Error(r.status); return r.blob(); };
+  const porta = async (q, signal) => { q = await q; if (q instanceof Blob || q instanceof ImageBitmap) return q; const r = await fetch(q, { signal }); if (!r.ok) throw new Error(r.status); return r.blob(); };
   // Relleu fi d'un tros. Si no n'hi ha, el de base, interpolat
   async function relleuFi(c) {
     let z = null;
-    try { const q = await det.relleu?.(c.i / Q, c.j / Q); if (q) z = await fi(await (await porta(q)).arrayBuffer()); } catch { /* es queda el de base */ }
-    if (dead || !det) return;
-    if (!z) { z = new Float32Array(SM * SM); const g = core, H = (x, y) => g.h[clamp(y, 0, g.n[1] - 1) * g.n[0] + clamp(x, 0, g.n[0] - 1)]; for (let y = 0; y < SM; y++) for (let x = 0; x < SM; x++) { const p = c.i + (x - 1) / 6, q = c.j + (y - 1) / 6, i = Math.floor(p), j = Math.floor(q), a = p - i, b = q - j; z[y * SM + x] = (H(i, j) * (1 - a) + H(i + 1, j) * a) * (1 - b) + (H(i, j + 1) * (1 - a) + H(i + 1, j + 1) * a) * b; } }
+    try { const q = await det.relleu?.(c.gi, c.gj); if (q) z = q instanceof Float32Array ? q : await fi(await (await porta(q)).arrayBuffer()); } catch { /* es queda el de base */ }
+    if (dead || !det || c.g.mort) return;
+    if (!z) { z = new Float32Array(SM * SM); const g = c.g, H = (x, y) => g.h[clamp(y, 0, g.n[1] - 1) * g.n[0] + clamp(x, 0, g.n[0] - 1)]; for (let y = 0; y < SM; y++) for (let x = 0; x < SM; x++) { const p = c.i + (x - 1) / 6, q = c.j + (y - 1) / 6, i = Math.floor(p), j = Math.floor(q), a = p - i, b = q - j; z[y * SM + x] = (H(i, j) * (1 - a) + H(i + 1, j) * a) * (1 - b) + (H(i, j + 1) * (1 - a) + H(i + 1, j + 1) * a) * b; } }
     const n = SD + 1, o = new Uint8Array(n * n * 4), dx = core.cx / 3, dy = core.cy / 3;
     for (let y = 0, k = 0; y < n; y++) for (let x = 0; x < n; x++, k += 4) { const i = (y + 1) * SM + x + 1, nx = (z[i - 1] - z[i + 1]) / dx, ny = (z[i + SM] - z[i - SM]) / dy, q = .5 / Math.sqrt(nx * nx + ny * ny + 1); o[k] = (nx * q + .5) * 255; o[k + 1] = (ny * q + .5) * 255; o[k + 2] = (q + .5) * 255; o[k + 3] = 255; }
     c.zT = hT(z, [SM, SM]); c.nT = tex(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, o), { mip: true }); c.zs = z;
@@ -279,21 +293,21 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
   async function demana(p) {
     const D = det, m = 8 / (D.px - 16), w = (p.b[0] - p.a[0]) * m, h = (p.b[1] - p.a[1]) * m; p.cx = [p.a[0] - w, p.a[1] - h, p.b[0] + w, p.b[1] + h]; p.st = 1; p.ac = new AbortController(); D.vol++;
     try {
-      const u = await D.imatge([p.cx[0] + O[0], p.cx[1] + O[1], p.cx[2] + O[0], p.cx[3] + O[1]], D.px, p.l, (p.c.i / Q << p.l) + p.i, (p.c.j / Q << p.l) + p.j); if (!u) { p.st = -1; p.t1 = Infinity; D.vol--; return; }
+      const u = await D.imatge([p.cx[0] + O[0], p.cx[1] + O[1], p.cx[2] + O[0], p.cx[3] + O[1]], D.px, p.l, (p.c.gi << p.l) + p.i, (p.c.gj << p.l) + p.j, p.ac.signal); if (!u) { p.st = -1; p.t1 = Infinity; D.vol--; return; }
       const im = porta(u, p.ac.signal); im.catch(() => {});
-      await (p.c.zp ||= relleuFi(p.c)); const b = await im; if (!/^image/.test(b.type)) throw new Error('imatge');
-      p.im = await createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); p.st = 2; D.mal = 0;
+      await (p.c.zp ||= relleuFi(p.c)); const b = await im; if (b instanceof Blob && !/^image/.test(b.type)) throw new Error('imatge');
+      p.im = b instanceof ImageBitmap ? b : await createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); p.st = 2; D.mal = 0; if (p.c.g.mort) { p.im.close(); p.im = null; p.st = 0; }
     } catch (e) { if (p.ac.signal.aborted) p.st = 0; else { p.st = -1; p.t1 = performance.now(); D.mal++; } }
     D.vol--; if (det === D && !dead) D.canvi?.();
   }
   // Tria què es dibuixa: Map de tros → peces. Les que falten es demanen, primer les de més a prop
   function tria(pl) {
-    const D = det, now = performance.now(), dib = new Map(), vol = [], q = 2 * V.tan[1] / H * Math.max(1, Math.min(devicePixelRatio || 1, QL.dpr) / 1.5), base = (core.b[2] - core.b[0]) * core.tx[0]; D.im++; let puja = 1, mou = false, pen = 0;
+    const D = det, now = performance.now(), dib = new Map(), vol = [], q = 2 * V.tan[1] / H * Math.max(1, Math.min(devicePixelRatio || 1, QL.dpr) / 1.5); D.im++; let puja = 1, mou = false, pen = 0;
     const llesta = (p) => { if (p.st === 2 && puja > 0) { puja--; p.t = im(p.im); p.im.close(); p.im = null; p.st = 3; p.t0 = now; D.tex.push(p); } if (p.st === 2) { mou = true; pen++; } return p.st === 3; };
     const baixa = (p, out) => { p.us = D.im; const d = lluny(p.a, p.b); if (!llesta(p)) { if (p.st < 2) vol.push([d + p.l * 400, p]); return false; }
       if (p.l < D.nivells - 1 && (p.b[0] - p.a[0]) / D.px > d * q * 1.6) { p.fills ||= [0, 1, 2, 3].map((k) => pesa(p.c, p.l + 1, p.i * 2 + (k & 1), p.j * 2 + (k >> 1))); const v = p.fills.filter((f) => !fora(pl, f.a, f.b)), r = []; if (v.map((f) => baixa(f, r)).every(Boolean)) { out.push(...r); return true; } }
       const f = clamp((now - p.t0) / 450, 0, 1); p.f = p.l ? 1 : f; if (f < 1) mou = true; out.push(p); return true; };
-    for (const c of D.tros) { if (fora(pl, c.a, [c.b[0], c.b[1], c.b[2] + 60])) continue; const d = lluny(c.a, c.b); if (base < d * q * 1.1 || d > D.abast) continue; c.us = D.im; const r = []; if (baixa(c.arrel ||= pesa(c, 0, 0, 0), r)) dib.set(c, r); }
+    for (const c of D.tros) { if (fora(pl, c.a, [c.b[0], c.b[1], c.b[2] + 60])) continue; const d = lluny(c.a, c.b); if (c.g.mpp < d * q * 1.1 || d > D.abast || c.g.f < 1) continue; c.us = D.im; const r = []; if (baixa(c.arrel ||= pesa(c, 0, 0, 0), r)) dib.set(c, r); }
     const vull = new Set(vol.map((v) => v[1])); for (const p of D.cua) if (p.st === 1 && !vull.has(p)) { if (now - p.vist > 700) p.ac.abort(); } else p.vist = now; D.cua = D.cua.filter((p) => p.st === 1);
     vol.sort((a, b) => a[0] - b[0]); // Si el servidor falla, es torna a provar al cap de mig minut, i de una en una
     for (const [, p] of vol) { if (D.vol >= (D.mal > 2 ? 1 : D.alhora)) break; if (p.st === -1 && now - p.t1 > 3e4) p.st = 0; if (p.st === 0) { p.vist = now; D.cua.push(p); demana(p); } } D.falten = pen + vol.filter((v) => v[1].st >= 0).length;
@@ -302,30 +316,70 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
     const ple = D.tros.filter((c) => c.zs); if (ple.length > D.trossos) { ple.sort((a, b) => a.us - b.us); for (const c of ple.slice(0, ple.length - D.trossos)) { if (c.us === D.im || D.cua.some((p) => p.c === c)) continue; D.tex = D.tex.filter((p) => p.c !== c || gl.deleteTexture(p.t)); gl.deleteTexture(c.zT); gl.deleteTexture(c.nT); c.zs = c.zp = c.zT = c.nT = c.arrel = null; } }
     if (mou) D.canvi?.(); return dib;
   }
+  // ---------- zones de fora de la central ----------
+  // Fins que un tros no fa falta, hi ha l'entorn (40 m per píxel); llavors se'n demanen el relleu de 30 m, la imatge i la màscara,
+  // primer dels més propers. L'horitzó (tot el Pirineu, més groller) es demana amb el primer tros. Si res falla, es queda el que hi havia.
+  async function porten(noms) { const [h, a, k] = await Promise.all(noms.map(async (n) => { const r = await fetch(n); if (!r.ok) throw new Error(n); return r.blob(); })), o = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }; return Promise.all([h.arrayBuffer(), createImageBitmap(a, o), createImageBitmap(k, o)]); }
+  // Quins blocs tenen terreny propi: allà no es dibuixa l'entorn. La zona central també hi és, perquè no en quedi una ratlla a la unió.
+  const CENTRE = { c: 0, r: 0, w: Math.round((CORE[2] - CORE[0]) / BW), h: Math.round((CORE[3] - CORE[1]) / BH), g: null };
+  function ocupa() { zon.ocu.fill(null); const o = new Uint8Array(zon.w * zon.h); for (const t of [CENTRE, ...zon.tros]) if (t.g || t === CENTRE) for (let r = 0; r < t.h; r++) for (let c = 0; c < t.w; c++) { const k = (t.r - zon.o[1] + r) * zon.w + t.c - zon.o[0] + c; zon.ocu[k] = t.g; if (t === CENTRE || t.g.f >= 1) o[k] = 255; }
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, oT); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, zon.w, zon.h, 0, gl.RED, gl.UNSIGNED_BYTE, o); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); }
+  function llenca(g) { g.mort = true; for (const k of ['hT', 'nT', 'aT', 'kT', 'sT']) gl.deleteTexture(g[k]); gl.deleteFramebuffer(g.fb); if (!det) return; for (const p of det.cua) if (p.c.g === g) p.ac.abort(); det.tex = det.tex.filter((p) => p.c.g !== g || gl.deleteTexture(p.t)); for (const c of g.ch) if (c.zT) { gl.deleteTexture(c.zT); gl.deleteTexture(c.nT); } det.tros = det.tros.filter((c) => c.g !== g); }
+  async function carrega(t, noms, n, b, ring) {
+    t.st = 1; const Z = zon; Z.vol++;
+    try { const [h, a, k] = await porten(noms); if (dead || zon !== Z) return; const z = await altituds(h, n); if (dead || zon !== Z) return;
+      const g = mk(z, n, b, im(a), im(k), ring, t.c, t.r); g.tx = [1 / a.width, 1 / a.height]; g.mpp = (b[2] - b[0]) * g.tx[0]; a.close(); k.close(); g.f = 0; g.t0 = performance.now(); t.g = g; t.st = 3; if (!ring) { ocupa(); if (det) det.tros.push(...g.idx); } else for (const q of Z.tros) if (q.g && q.g.sV > 0) q.g.sV = 0;
+    } catch { t.st = -1; t.t1 = performance.now(); } finally { Z.vol--; if (zon === Z && !dead) Z.canvi?.(); }
+  }
+  // De lluny, un tros arriba amb la imatge petita; quan s'hi acosten, la gran la substitueix
+  async function afina(t, nom) {
+    const Z = zon, g = t.g; t.t1 = performance.now(); Z.vol++;
+    try { const r = await fetch(nom); if (!r.ok) throw new Error(nom); const a = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); if (dead || zon !== Z || g.mort) return; gl.deleteTexture(g.aT); g.aT = im(a); g.tx = [1 / a.width, 1 / a.height]; g.mpp = (g.b[2] - g.b[0]) * g.tx[0]; a.close(); t.k = 'a'; } catch { /* es queda la petita, i es torna a provar d'aquí a mig minut */ }
+    finally { Z.vol--; if (zon === Z && !dead) Z.canvi?.(); }
+  }
+  function zones(pl) {
+    const Z = zon, now = performance.now(), q = 2 * V.tan[1] / H * Math.max(1, Math.min(devicePixelRatio || 1, QL.dpr) / 1.5), vull = []; Z.im++; let mou = false, ple = false;
+    // Si es mira la zona central, només els que serien borrosos de debò: el que hi ha al fons no val prou per fer-lo baixar
+    const k2 = cam.x > CORE[0] && cam.x < CORE[2] && cam.y > CORE[1] && cam.y < CORE[3] ? 2.8 : 1.4;
+    const u = (n) => Z.url(n), k = Z.lleuger || QL.t !== 'alta' ? 'm' : 'a', grossa = (d) => d * q * 1.1 < 15.2; // la imatge petita té 15,2 m per píxel: més a prop, cal la gran
+    for (const t of [...Z.tros, hor]) { if (t.st === -1 && now - t.t1 > 3e4) t.st = 0; if (t.g && t.g.f < 1) { t.g.f = still ? 1 : clamp((now - t.g.t0) / 500, 0, 1); mou = true; if (t.g.f >= 1) ple = true; } }
+    if (ple) ocupa();
+    if (!Z.atura?.()) for (const t of Z.tros) { if (fora(pl, t.a, t.b)) continue; const d = lluny(t.a, t.b); if (ring.mpp < d * q * k2 || d > 45000) continue; t.us = Z.im; if (t.st < 3 || (t.k === 'm' && k === 'a' && grossa(d))) vull.push([d, t]); }
+    vull.sort((a, b) => a[0] - b[0]); for (const [d, t] of vull) { if (Z.vol >= 2) break; const n = `${t.d || ''}${t.c}_${t.r}`; if (t.st === 3) { if (!(now - t.t1 < 3e4)) afina(t, u(`${n}-a.webp`)); } else if (t.st === 0) carrega(t, [u(`${n}.bin`), u(`${n}-${t.k = grossa(d) ? k : 'm'}.webp`), u(`${n}-k.webp`)], [t.w * Q + 1, t.h * Q + 1], [CORE[0] + t.c * BW, CORE[3] - (t.r + t.h) * BH, CORE[0] + (t.c + t.w) * BW, CORE[3] - t.r * BH], 0); }
+    if (hor.st === 0 && Z.vol < 2 && Z.tros.some((t) => t.g)) carrega(hor, ['horitzo.bin', `horitzo-${k}.webp`, 'horitzo-k.webp'].map((n) => u((hor.d || '') + n)), hor.n, hor.box, 1);
+    // Els trossos que fa més estona que no es miren deixen lloc als nous
+    const c = Z.tros.filter((t) => t.g); if (c.length > Z.max) { c.sort((a, b) => a.us - b.us); let n = c.length - Z.max; for (const t of c) { if (!n || t.us === Z.im) break; llenca(t.g); t.g = null; t.st = 0; n--; ple = true; } if (ple) ocupa(); }
+    Z.falten = Z.vol + vull.filter((v) => v[1].st >= 0 && v[1].st < 3).length; if (mou) Z.canvi?.();
+    const v = Z.tros.filter((t) => t.g && !fora(pl, t.a, t.b)).map((t) => t.g); if (hor.g) v.push(hor.g);
+    // Les ombres dels trossos que es veuen, de dos en dos perquè no hi hagi cap estrebada quan es mou el sol
+    const o = v.filter((g) => g.sV !== shV); if (o.length) { const nous = o.filter((g) => g.sV < 0), ara = [...nous, ...o.filter((g) => g.sV >= 0).slice(0, 2)]; ombres(ara); if (ara.length < o.length) Z.canvi?.(); }
+    return v;
+  }
   const plans = (m) => { const o = []; for (const [i, s] of [[0, 1], [0, -1], [1, 1], [1, -1]]) o.push([m[3] + s * m[i], m[7] + s * m[4 + i], m[11] + s * m[8 + i], m[15] + s * m[12 + i]]); return o; };
   function render(dt = 0) {
     if (dead) return; if (!V) resize(); T += dt; if (st.snowfall) st.fresca = clamp(st.fresca + dt * st.snowfall * .02, 0, 1);
-    if (!shOK) ombres(); const L = llum(), s = sunV(), exp = (.80 + (1 - L.day) * 1.5 + st.clouds * .12) * st.exposure;
+    if (!shOK) { shV++; shOK = true; ombres(); } const L = llum(), s = sunV(), exp = (.80 + (1 - L.day) * 1.5 + st.clouds * .12) * st.exposure;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
     // cel
     gl.disable(gl.DEPTH_TEST); gl.useProgram(pS.p); gl.bindVertexArray(vao0); skyU(pS, L, s); gl.uniform1f(pS.u.uExp, exp); gl.uniform2f(pS.u.uTan, ...V.tan); gl.uniformMatrix3fv(pS.u.uR, false, [...V.s, ...V.u, -V.f[0], -V.f[1], -V.f[2]]); gl.drawArrays(gl.TRIANGLES, 0, 3);
     // relleu
-    gl.enable(gl.DEPTH_TEST); const pl = plans(V.m), dib = det && tria(pl);
+    gl.enable(gl.DEPTH_TEST); const pl = plans(V.m), mes = zon ? zones(pl) : [], dib = det && tria(pl), hg = hor?.g;
+    if (mes.length) gl.enable(gl.DEPTH_TEST), gl.bindFramebuffer(gl.FRAMEBUFFER, null), gl.viewport(0, 0, W, H);
     const terra = (p) => { gl.useProgram(p.p); const u = p.u; skyU(p, L, s); gl.uniformMatrix4fv(u.uM, false, V.m); gl.uniform1f(u.uEx, EX); gl.uniform3fv(u.uCam, V.e); gl.uniform1f(u.uExp, exp); gl.uniform1f(u.uQ, qualitat === 'baixa' ? 0 : 1);
     gl.uniform1f(u.uHaze, (27000 - st.clouds * 5000) * st.haze / (1 + st.rain * .45)); gl.uniform4f(u.uCore, CORE[0] - O[0], CORE[1] - O[1], CORE[2] - O[0], CORE[3] - O[1]);
     gl.uniform1f(u.uFz, st.freezing ?? 0); gl.uniform1f(u.uFzA, st.freezing == null ? 0 : .42 + .5 * L.day); gl.uniform1f(u.uFzF, .7 * Math.min(devicePixelRatio || 1, QL.dpr)); gl.uniform1f(u.uSl, st.snowLine); gl.uniform1f(u.uSm1, st.snowMode === 'real' ? 0 : 1); gl.uniform1f(u.uSc, st.snowMode === 'cota' ? 1 : 0); gl.uniform1f(u.uFresh, st.fresca); gl.uniform1f(u.uCe, st.sostre || 0);
     gl.uniform1f(u.uFo, field ? field.opacity : 0); if (field) gl.uniform4f(u.uFb, field.b[0] - O[0], field.b[1] - O[1], field.b[2] - O[0], field.b[3] - O[1]); gl.uniform1f(u.uRo, ramp || 0);
     gl.uniform1i(u.uAn, ars.length); gl.uniform1f(u.uNit, clamp(1 - L.day * 1.6, 0, 1)); gl.uniform4fv(u.uTw, POBLES.flatMap((q) => [q[0] - O[0], q[1] - O[1], q[2], q[3]])); if (ars.length) { gl.uniform4fv(u.uAr, ars.flatMap((a) => [a.x - O[0], a.y - O[1], a.r, 0])); gl.uniform4fv(u.uAc, ars.flatMap((a) => [...a.color, a.alpha])); }
-    bind(4, u.uF, fT); bind(5, u.uR, rT); return u; };
-    const malla = (u, g) => { bind(0, u.uH, g.hT); bind(1, u.uA, g.aT); bind(2, u.uNo, g.nT); bind(3, u.uK, g.kT); bind(6, u.uSh, g.sT); gl.uniform1f(u.uRing, g.ring); gl.uniform4fv(u.uBox, g.box); gl.uniform2i(u.uN, ...g.n); gl.uniform2f(u.uTx, ...g.tx); };
-    if (dib?.size) { const u = terra(pD), k = core.cx * Q; malla(u, core); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, iD.b);
-      for (const [c, ps] of dib) { bind(7, u.uDn, c.nT); bind(8, u.uHd, c.zT); gl.uniform4f(u.uDc, c.a[0], c.a[1], c.b[0], c.b[1]);
-        for (const p of ps) { const e = SD >> p.l; bind(9, u.uD, p.t); gl.uniform4fv(u.uDb, p.cx); gl.uniform1f(u.uDa, p.f); gl.uniform2f(u.uDl, Math.log2(90 / (k / (1 << p.l) / det.px)), Math.log2(90 / (core.tx[0] * (core.b[2] - core.b[0])))); gl.uniform3f(u.uC, p.i * e, p.j * e, e / (ND - 1)); gl.drawElements(gl.TRIANGLES, iD.n, gl.UNSIGNED_SHORT, 0); } } }
+    bind(4, u.uF, fT); bind(5, u.uR, rT); bind(10, u.uOc, oT); if (zon) gl.uniform4f(u.uOq, CORE[0] - O[0] + zon.o[0] * BW, CORE[3] - O[1] - zon.o[1] * BH, BW, BH); else gl.uniform4f(u.uOq, 0, 0, 0, 0); gl.uniform1f(u.uMx, 1); return u; };
+    const malla = (u, g) => { bind(0, u.uH, g.hT); bind(1, u.uA, g.aT); bind(2, u.uNo, g.nT); bind(3, u.uK, g.kT); bind(6, u.uSh, g.sT); gl.uniform1f(u.uRing, g.ring); gl.uniform4fv(u.uBox, g.box); gl.uniform2i(u.uN, ...g.n); gl.uniform2f(u.uTx, ...g.tx); if (g.ring) { gl.uniform1f(u.uVora, g === ring && hg ? 1 - hg.f : 1); const b = g === ring ? CORE : RING; gl.uniform4f(u.uCore, b[0] - O[0], b[1] - O[1], b[2] - O[0], b[3] - O[1]); } gl.uniform1f(u.uMx, g.f); };
+    if (dib?.size) { const u = terra(pD), k = core.cx * Q; let ga = null; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, iD.b);
+      for (const [c, ps] of mes.length ? [...dib].sort((a, b) => (a[0].g === core ? 0 : 1 + mes.indexOf(a[0].g)) - (b[0].g === core ? 0 : 1 + mes.indexOf(b[0].g))) : dib) { if (c.g !== ga) malla(u, ga = c.g); bind(7, u.uDn, c.nT); bind(8, u.uHd, c.zT); gl.uniform4f(u.uDc, c.a[0], c.a[1], c.b[0], c.b[1]);
+        for (const p of ps) { const e = SD >> p.l; bind(9, u.uD, p.t); gl.uniform4fv(u.uDb, p.cx); gl.uniform1f(u.uDa, p.f); gl.uniform2f(u.uDl, Math.log2(90 / (k / (1 << p.l) / det.px)), Math.log2(90 / ga.mpp)); gl.uniform3f(u.uC, p.i * e, p.j * e, e / (ND - 1)); gl.drawElements(gl.TRIANGLES, iD.n, gl.UNSIGNED_SHORT, 0); } } }
     const u = terra(pT);
-    for (const g of [core, ring]) { malla(u, g);
+    for (const g of [core, ...mes.filter((g) => !g.ring), ring, ...(hg ? [hg] : [])]) { malla(u, g);
       const dq = (c) => Math.hypot((c.a[0] + c.b[0]) / 2 - V.e[0], (c.a[1] + c.b[1]) / 2 - V.e[1]); g.ch.sort((a, b) => dq(a) - dq(b));
       for (const c of g.ch) { if (dib?.has(c) || fora(pl, c.a, c.b)) continue;
-        const d = Math.hypot(Math.max(c.a[0] - V.e[0], 0, V.e[0] - c.b[0]), Math.max(c.a[1] - V.e[1], 0, V.e[1] - c.b[1]), Math.max(0, V.e[2] - c.b[2])) * QL.lod / (g.ring ? 3.6 : 1) * (cam.fov / 42); const l = d < 6500 ? 0 : d < 15000 ? 1 : d < 34000 ? 2 : 3;
+        const d = Math.hypot(Math.max(c.a[0] - V.e[0], 0, V.e[0] - c.b[0]), Math.max(c.a[1] - V.e[1], 0, V.e[1] - c.b[1]), Math.max(0, V.e[2] - c.b[2])) * QL.lod / (g === hg ? 7.4 : g.ring ? 3.6 : 1) * (cam.fov / 42); const l = d < 6500 ? 0 : d < 15000 ? 1 : d < 34000 ? 2 : 3;
         gl.uniform3f(u.uC, c.i, c.j, 1 << l); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, IDX[l].b); gl.drawElements(gl.TRIANGLES, IDX[l].n, gl.UNSIGNED_SHORT, 0); } }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); const px = [2 / W, 2 / H], dp = Math.min(devicePixelRatio || 1, QL.dpr);
     if (lin) { gl.useProgram(pL.p); gl.bindVertexArray(vL); gl.uniformMatrix4fv(pL.u.uM, false, V.m); gl.uniform1f(pL.u.uEx, EX); gl.uniform2f(pL.u.uPx, ...px); gl.uniform1f(pL.u.uW, lin.width * dp); gl.uniform1f(pL.u.uF, lin.fins); for (const [t, a] of [[0, lin.amagat], [1, 1]]) { t ? gl.enable(gl.DEPTH_TEST) : gl.disable(gl.DEPTH_TEST); gl.uniform1f(pL.u.uAl, a * lin.alpha); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lin.n); } gl.enable(gl.DEPTH_TEST); }
@@ -359,8 +413,14 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
     // Imatge i relleu més fins de prop. imatge(caixa UTM, px, nivell, col, fila) i relleu(col, fila) tornen un URL, un Blob o una promesa;
     // canvi() avisa que cal tornar a dibuixar. detall(null) ho treu
     detall(o) { if (det) { for (const p of det.cua) p.ac.abort(); for (const p of det.tex) gl.deleteTexture(p.t); for (const c of det.tros) { if (c.zT) { gl.deleteTexture(c.zT); gl.deleteTexture(c.nT); } c.zs = c.zp = c.zT = c.nT = c.arrel = null; } } det = null;
-      if (o) { const tros = []; for (const c of core.ch) tros[c.j / Q * 16 + c.i / Q] = c; const fluix = qualitat === 'baixa'; det = { px: fluix ? 640 : 1024, nivells: 3, max: fluix ? 26 : 48, trossos: fluix ? 16 : 40, alhora: fluix ? 4 : 6, abast: 10000, ...o, tros, tex: [], cua: [], vol: 0, mal: 0, im: 0, falten: 0 }; } return m; },
-    get falten() { return det ? det.falten + det.vol : 0; },
+      if (o) { const tros = core.idx.slice(); for (const t of zon?.tros || []) if (t.g) tros.push(...t.g.idx); const fluix = qualitat === 'baixa'; det = { px: fluix ? 640 : 1024, nivells: 3, max: fluix ? 26 : 48, trossos: fluix ? 16 : 40, alhora: fluix ? 4 : 6, abast: 10000, ...o, tros, tex: [], cua: [], vol: 0, mal: 0, im: 0, falten: 0 }; } return m; },
+    // Zones de fora de la central. trossos: [{ c, r, w, h, d }] en blocs (d, la carpeta); url(nom) → adreça; horitzo: { n, box, d }; canvi() avisa que cal tornar a
+    // dibuixar; atura(), si torna cert, no en demana cap de nou; lleuger: les imatges petites
+    zones(o) { if (zon || !o) return m; const tot = [...o.trossos, CENTRE], c0 = Math.min(...tot.map((t) => t.c)), r0 = Math.min(...tot.map((t) => t.r)), w = Math.max(...tot.map((t) => t.c + t.w)) - c0, h = Math.max(...tot.map((t) => t.r + t.h)) - r0;
+      const X = CORE[0] - O[0], Y = CORE[3] - O[1]; zon = { ...o, o: [c0, r0], w, h, ocu: new Array(w * h).fill(null), vol: 0, im: 0, falten: 0, max: qualitat === 'baixa' ? 4 : 8, tros: o.trossos.map((t) => ({ ...t, st: 0, g: null, us: 0, a: [X + t.c * BW, Y - (t.r + t.h) * BH, 300 * EX], b: [X + (t.c + t.w) * BW, Y - t.r * BH, 3200 * EX] })) };
+      hor = { ...o.horitzo, st: 0, g: null, c: 0, r: 0 }; ocupa(); return m; },
+    get carregats() { return zon ? { trossos: zon.tros.filter((t) => t.g).length, horitzo: !!hor.g, peces: det?.tex.length || 0, relleus: det?.tros.filter((c) => c.zs).length || 0 } : null; },
+    get falten() { return (det ? det.falten + det.vol : 0) + (zon ? zon.falten : 0); },
     render, start() { if (!raf) { last = 0; raf = requestAnimationFrame(loop); } return m; }, stop() { cancelAnimationFrame(raf); raf = 0; return m; },
     dispose() { dead = true; m.stop(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };

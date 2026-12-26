@@ -51,10 +51,10 @@ export function freezing(pts) {
   return top.length ? 600 : null;
 }
 
-// Graella d'altituds de la zona per pintar-hi els camps: es fa una sola vegada
+// Graella d'altituds de la zona per pintar-hi els camps: es fa una sola vegada (−1 on encara no se sap)
 export function altGrid(motor, bbox, w, h) {
   const z = new Float32Array(w * h), [x0, y0, x1, y1] = bbox;
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) z[j * w + i] = motor.altitude(x0 + ((i + 0.5) / w) * (x1 - x0), y1 - ((j + 0.5) / h) * (y1 - y0)) ?? 0;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) z[j * w + i] = motor.altitude(x0 + ((i + 0.5) / w) * (x1 - x0), y1 - ((j + 0.5) / h) * (y1 - y0)) ?? -1;
   return { z, w, h, bbox };
 }
 
@@ -69,7 +69,7 @@ export function reach(grid, pts, near = 5000, far = 9500) {
   const { w, h, bbox: [x0, y0, x1, y1] } = grid, a = new Float32Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const e = Math.min(i, j, w - 1 - i, h - 1 - j) / 12;
-    a[j * w + i] = fade(pts, x0 + ((i + 0.5) / w) * (x1 - x0), y1 - ((j + 0.5) / h) * (y1 - y0), near, far) * Math.min(1, e);
+    a[j * w + i] = grid.z[j * w + i] < 0 ? 0 : fade(pts, x0 + ((i + 0.5) / w) * (x1 - x0), y1 - ((j + 0.5) / h) * (y1 - y0), near, far) * Math.min(1, e);
   }
   return a;
 }

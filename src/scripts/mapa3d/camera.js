@@ -11,18 +11,39 @@ const wrap = (a) => ((a % 360) + 360) % 360;
 const turn = (a, b) => ((((b - a) % 360) + 540) % 360) - 180; // el gir més curt d'a cap a b
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
+// Rectangles on pot ser el punt que es mira perquè sempre hi hagi terreny a m metres a la rodona. caixes: rectangles que es toquen
+export function marges(caixes, m) {
+  const eix = (k) => [...new Set(caixes.flatMap((b) => [b[k], b[k + 2]]))].sort((a, b) => a - b), X = eix(0), Y = eix(1), R = [];
+  const ple = (x, y) => caixes.some((b) => x > b[0] && x < b[2] && y > b[1] && y < b[3]);
+  const P = Y.slice(1).map((y, j) => X.slice(1).map((x, i) => ple((x + X[i]) / 2, (y + Y[j]) / 2)));
+  for (let j = 0; j < P.length; j++) for (let i = 0; i < P[0].length; i++) {
+    // Tots els rectangles plens que comencen en aquesta cantonada i no es poden allargar més cap a l'est
+    let w = P[0].length;
+    for (let h = j; h < P.length && P[h][i]; h++) {
+      let n = i;
+      while (n < w && P[h][n]) n++;
+      w = n;
+      R.push([X[i], Y[j], X[w], Y[h + 1]]);
+    }
+  }
+  const dins = (a, b) => a !== b && a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] <= b[3];
+  return R.filter((a) => !R.some((b) => dins(a, b))).map((b) => [b[0] + m, b[1] + m, b[2] - m, b[3] - m]).filter((b) => b[2] > b[0] && b[3] > b[1]);
+}
+
 export function createCamera(el, motor, { bounds, start, fov = 38, minDist = 1500, maxDist = 60000, onMove, onTap, onUser } = {}) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cam = { az: 0, pitch: 25, dist: 20000, ...start };
-  const [X0, Y0, X1, Y1] = bounds;
+  let rects = typeof bounds[0] === 'number' ? [bounds] : bounds; // on pot ser el punt que es mira: un o més rectangles que es toquen
   const EX = motor.EX || 1; // exageració vertical del motor
   let z = motor.altitude(cam.x, cam.y) || 0;
   let fly = null, spin = 0, vel = null, raf = 0, last = 0;
 
   // La càmera no travessa mai el terreny: si hi queda massa a prop, s'aixeca
   function apply() {
-    cam.x = clamp(cam.x, X0, X1);
-    cam.y = clamp(cam.y, Y0, Y1);
+    if (!rects.some((r) => cam.x >= r[0] && cam.x <= r[2] && cam.y >= r[1] && cam.y <= r[3])) {
+      const [x, y] = rects.map((r) => [clamp(cam.x, r[0], r[2]), clamp(cam.y, r[1], r[3])]).sort((a, b) => Math.hypot(a[0] - cam.x, a[1] - cam.y) - Math.hypot(b[0] - cam.x, b[1] - cam.y))[0];
+      cam.x = x; cam.y = y;
+    }
     cam.dist = clamp(cam.dist, minDist, maxDist);
     cam.az = wrap(cam.az);
     cam.pitch = clamp(cam.pitch, 6, 88);
@@ -243,6 +264,7 @@ export function createCamera(el, motor, { bounds, start, fov = 38, minDist = 150
     get state() { return { ...cam }; },
     get busy() { return !!(fly || spin || pts.size); },
     to, stop, apply,
+    bounds(r) { rects = r; },
     set(v) { stop(); Object.assign(cam, v); z = motor.altitude(cam.x, cam.y) ?? z; apply(); },
     zoomBy(f) { return to({ dist: cam.dist * f }, 350); },
     turnBy(da, dp = 0) { return to({ az: cam.az + da, pitch: clamp(cam.pitch + dp, 6, 88) }, 450); },
