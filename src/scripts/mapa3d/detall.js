@@ -20,6 +20,9 @@ const RELLEU_I = 'https://geoserveis.icgc.cat/servei/catalunya/contextmaps-terre
 
 const foto = (font, box, px) => `${WMS[font]}&bbox=${box.map((v) => v.toFixed(2)).join(',')}&width=${px}&height=${px}`;
 const CORE = [387500, 4692500], BW = 1937.5, BH = 2000; // cantonada nord-oest de la zona central i mida dels blocs (motor.js)
+// D'Andorra n'hi ha una còpia pròpia de la foto a mitja distància (nivell 0, un bloc per imatge): el servidor del Govern triga de 3 a
+// 15 segons per peça. Fa 1036 px amb 14 de marge, i la peça de 1024 px que demana el motor hi cau píxel sobre píxel
+const ANDORRA = 'pirineu/andorra-1/', MA = 14 / 1008;
 const SM = 387, DX = BW / 384, DY = BH / 384; // el relleu fi que espera el motor: 385 mostres i una més per banda
 
 // Files d'una taula comprimides com «i18a42»: lletra i quantes vegades es repeteix («-», un bloc que és d'una altra zona)
@@ -36,11 +39,20 @@ export function fonts(base) {
   const llegeix = async (url, signal) => { const r = await fetch(url, { signal }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; };
 
   // ---- foto ----
+  async function andorra([x0, y0, x1, y1], px, col, fila, signal) {
+    const im = await createImageBitmap(await (await llegeix(`${base}${ANDORRA}${col}_${fila}.webp`, signal)).blob(), { colorSpaceConversion: 'none' });
+    const cv = document.createElement('canvas'), x = cv.getContext('2d'), kx = im.width / (BW * (1 + 2 * MA)), ky = im.height / (BH * (1 + 2 * MA));
+    cv.width = cv.height = px; x.imageSmoothingQuality = 'high';
+    x.drawImage(im, (x0 - CORE[0] - (col - MA) * BW) * kx, (CORE[1] - (fila - MA) * BH - y1) * ky, (x1 - x0) * kx, (y1 - y0) * ky, 0, 0, px, px);
+    im.close();
+    return createImageBitmap(cv);
+  }
   async function imatge(box, px, nivell, col, fila, signal) {
     const b = 2 ** nivell, t = zona(Math.floor(col / b), Math.floor(fila / b)), k = 4 >> nivell;
     if (!t) return box[2] > BLANC[0] && box[3] > BLANC[1] ? null : foto('i', box, px);
     const f = t.foto, c0 = col * k - t.zona[0] * 4, r0 = fila * k - t.zona[1] * 4, cel = new Map(); // quines caselles (484 × 500 m) surten de cada foto
     for (let r = 0; r < k; r++) for (let c = 0; c < k; c++) { const q = f[r0 + r][c0 + c]; cel.set(q, [...(cel.get(q) || []), [c, r]]); }
+    if (!nivell && cel.has('a')) try { return await andorra(box, px, col, fila, signal); } catch (e) { if (signal.aborted) throw e; /* es demana al servidor */ }
     if (cel.size === 1) return foto([...cel.keys()][0], box, px);
     // La peça agafa dos o tres països: es demana cada foto i se'n fa una de sola
     const im = await Promise.all([...cel.keys()].map(async (q) => {
