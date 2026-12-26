@@ -231,6 +231,7 @@ export async function mount(root, opts) {
   });
 
   for (const p of places) label(`p:${p.name}`, `${p.alt && p.kind !== 'poble' ? `<svg viewBox="0 0 10 9" width="9" height="8" aria-hidden="true"><path d="M5 .5 9.7 8.5H.3z" fill="currentColor"/></svg>` : ''}${esc(p.name)}`, `is-pl is-${p.kind}`);
+  const net = (n) => n.toLowerCase().replace(/’/g, "'").replace(/^(els?|la|les) |^l'/, '');
   function layout() {
     const W = cv.clientWidth, Ht = cv.clientHeight, c = cam.state, boxes = [];
     const top = 4, bot = Ht;
@@ -268,11 +269,17 @@ export async function mount(root, opts) {
     };
     for (const { k, p } of st) posa(k, p, 30);
     // Les altres xarxes, on deixen lloc les nostres i sense tapar-ne cap
-    for (const { k, p } of xList().map((s) => ({ k: s.id, p: ull(s) })).sort((a, b) => (b.k === sel) - (a.k === sel) || a.p.dist - b.p.dist)) if (k !== sel && (els.get(k)?.nul || !free(p.sx - 5, p.sy - 5, p.sx + 5, p.sy + 5))) els.get(k).b.style.display = 'none'; else posa(k, p, 20);
+    const dits = new Set(); // noms ja escrits: el poble de la mateixa estació no cal repetir-lo
+    for (const { k, p, n } of xList().map((s) => ({ k: s.id, n: s.name, p: ull(s) })).sort((a, b) => (b.k === sel) - (a.k === sel) || a.p.dist - b.p.dist)) {
+      const e = els.get(k);
+      if (k !== sel && (e?.nul || !free(p.sx - 5, p.sy - 5, p.sx + 5, p.sy + 5))) { e.b.style.display = 'none'; continue; }
+      posa(k, p, 20);
+      if (e && !e.b.style.display && !e.b.classList.contains('is-dot')) dits.add(net(n));
+    }
     const far = c.dist;
     for (const q of places) {
       const e = els.get(`p:${q.name}`), p = motor.project(q.x, q.y, null);
-      let on = p.visible && p.davant !== false && p.dist < (q.rank === 1 ? 70000 : q.rank === 2 ? 26000 : 13000) && p.sx > 0 && p.sx < W && p.sy > top + 14 && p.sy < bot;
+      let on = p.visible && p.davant !== false && !dits.has(net(q.name)) && p.dist < (q.rank === 1 ? 70000 : q.rank === 2 ? 26000 : 13000) && p.sx > 0 && p.sx < W && p.sy > top + 14 && p.sy < bot;
       if (on) {
         e.b.style.display = '';
         if (!e.w) { e.w = e.b.offsetWidth; e.h = e.b.offsetHeight; }
