@@ -170,6 +170,25 @@
     {"name": "Llimiana", "alt": 789, "kind": "poble", "rank": 3, "x": 327624, "y": 4660220},
     {"name": "Abella de la Conca", "alt": 946, "kind": "poble", "rank": 3, "x": 342356, "y": 4669446},
     {"name": "Sarroca de Bellera", "alt": 1004, "kind": "poble", "rank": 3, "x": 325507, "y": 4691897},
-    {"name": "Sant Esteve de la Sarga", "alt": 892, "kind": "poble", "rank": 3, "x": 315037, "y": 4661032}
+    {"name": "Sant Esteve de la Sarga", "alt": 892, "kind": "poble", "rank": 3, "x": 315037, "y": 4661032},
+    {"name": "Comaloforno", "alt": 3029, "kind": "cim", "rank": 1, "x": 321781, "y": 4717719},
+    {"name": "Punta Alta de Comalesbienes", "alt": 3014, "kind": "cim", "rank": 2, "x": 326075, "y": 4716984},
+    {"name": "Besiberri Nord", "alt": 3008, "kind": "cim", "rank": 2, "x": 321696, "y": 4719271},
+    {"name": "Gran Tuc de Colomers", "alt": 2933, "kind": "cim", "rank": 2, "x": 330803, "y": 4717276},
+    {"name": "Gran Pic del Pessó", "alt": 2894, "kind": "cim", "rank": 2, "x": 329461, "y": 4708432},
+    {"name": "Pic de Subenuix", "alt": 2950, "kind": "cim", "rank": 3, "x": 334123, "y": 4713370},
+    {"name": "Montardo", "alt": 2833, "kind": "cim", "rank": 2, "x": 325798, "y": 4722281},
+    {"name": "El Pont de Suert", "alt": 846, "kind": "poble", "rank": 1, "x": 314095, "y": 4697520},
+    {"name": "Vilaller", "alt": 979, "kind": "poble", "rank": 2, "x": 312357, "y": 4705197},
+    {"name": "Barruera", "alt": 1099, "kind": "poble", "rank": 2, "x": 319282, "y": 4708147},
+    {"name": "Boí", "alt": 1261, "kind": "poble", "rank": 3, "x": 322040, "y": 4709990},
+    {"name": "Taüll", "alt": 1516, "kind": "poble", "rank": 2, "x": 323230, "y": 4709790},
+    {"name": "Erill la Vall", "alt": 1241, "kind": "poble", "rank": 3, "x": 321420, "y": 4710375},
+    {"name": "Durro", "alt": 1398, "kind": "poble", "rank": 3, "x": 320980, "y": 4707418},
+    {"name": "Caldes de Boí", "alt": 1466, "kind": "poble", "rank": 3, "x": 322815, "y": 4714410},
+    {"name": "Viu de Llevata", "alt": 1254, "kind": "poble", "rank": 3, "x": 319980, "y": 4693140},
+    {"name": "Pantà de Cavallers", "kind": "lloc", "rank": 3, "x": 324180, "y": 4717700},
+    {"name": "Pantà d’Escales", "kind": "lloc", "rank": 3, "x": 314500, "y": 4690900},
+    {"name": "Estany Llong", "kind": "lloc", "rank": 3, "x": 330800, "y": 4715600}
   ]
 }

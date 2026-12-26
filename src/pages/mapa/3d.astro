@@ -1,5 +1,5 @@
 ---
-// Mapa 3D interactiu del Cadí-Moixeró, la Cerdanya, Andorra, el Ripollès, l'Alt Urgell i el Pallars. La pantalla i la lògica són a src/scripts/mapa3d/ (app.js) i el relleu el dibuixa
+// Mapa 3D interactiu del Cadí-Moixeró, la Cerdanya, Andorra, el Ripollès, l'Alt Urgell, el Pallars i l'Alta Ribagorça. La pantalla i la lògica són a src/scripts/mapa3d/ (app.js) i el relleu el dibuixa
 // motor.js, el mateix de les pàgines del temps. Les estacions hi surten en un lloc aproximat (src/lib/mapa3d-llocs.json).
 // Les del Meteocat hi surten al lloc que en publica el servei (src/scripts/mapa3d/xarxes.js).
 import Base from '../../layouts/Base.astro';
@@ -12,7 +12,7 @@ const mil = (v: number) => String(v).replace(/\B(?=(\d{3})+$)/g, '.');
 ---
 <Base
   title="Mapa 3D del Cadí, Andorra i el Pirineu | Meteocadí"
-  description="Mou-te pel Cadí-Moixeró, la Cerdanya, Andorra, el Ripollès, l’Alt Urgell i el Pallars en 3D i mira la temperatura, el vent, la pluja i la neu de les estacions, en directe i hora a hora, amb la previsió dels dos dies vinents."
+  description="Mou-te pel Cadí-Moixeró, la Cerdanya, Andorra, el Ripollès, l’Alt Urgell, el Pallars i l’Alta Ribagorça en 3D i mira la temperatura, el vent, la pluja i la neu de les estacions, en directe i hora a hora, amb la previsió dels dos dies vinents."
   path="/mapa/3d"
   card={{ kicker: 'Mapa en 3D', title: 'El Cadí i el Pirineu en 3D', sub: 'Temperatura, vent, pluja i neu sobre el relleu, en directe' }}
   current="mapa"
@@ -72,7 +72,7 @@ const mil = (v: number) => String(v).replace(/\B(?=(\d{3})+$)/g, '.');
     title: 'El Cadí i el Pirineu en 3D',
     // El terreny de fora de la zona central, a trossos: una carpeta per zona a public/3d/. La primera porta també l'horitzó de tot
     // el Pirineu i no es pot treure; les altres, sí. Si en canvien els fitxers, carpeta nova: es guarden 7 dies
-    zones: ['pirineu/1/', 'pirineu/ripolles-1/', 'pirineu/alt-urgell-1/', 'pirineu/pallars-sobira-1/', 'pirineu/pallars-jussa-1/'],
+    zones: ['pirineu/1/', 'pirineu/ripolles-1/', 'pirineu/alt-urgell-1/', 'pirineu/pallars-sobira-1/', 'pirineu/pallars-jussa-1/', 'pirineu/ribagorca-1/'],
     views: [
       { name: 'Cadí' },
       { name: 'Cerdanya', view: { x: 405500, y: 4697500, az: 20, pitch: 26, dist: 19000 } },
@@ -81,6 +81,7 @@ const mil = (v: number) => String(v).replace(/\B(?=(\d{3})+$)/g, '.');
       { name: 'Alt Urgell', zona: 'pirineu/alt-urgell-1/', view: { x: 366500, y: 4682000, az: 10, pitch: 27, dist: 20000 } },
       { name: 'Pallars Sobirà', zona: 'pirineu/pallars-sobira-1/', view: { x: 348500, y: 4709500, az: 345, pitch: 28, dist: 21000 } },
       { name: 'Pallars Jussà', zona: 'pirineu/pallars-jussa-1/', view: { x: 330500, y: 4676500, az: 10, pitch: 28, dist: 20000 } },
+      { name: 'Alta Ribagorça', zona: 'pirineu/ribagorca-1/', view: { x: 325500, y: 4712500, az: 10, pitch: 28, dist: 19000 } },
     ],
     altres: () => json('/api/xema'),
     sets: [
