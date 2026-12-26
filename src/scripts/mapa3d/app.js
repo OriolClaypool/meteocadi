@@ -122,7 +122,7 @@ export async function mount(root, opts) {
     const l = (await Promise.all(opts.zones.map((url) => fetch(`${base}${url}index.json`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((z) => ({ ...z, url })).catch((e) => console.warn('zona', url, e))))).filter(Boolean);
-    const lluny = l.find((z) => z.horitzo); // l'horitzó, comú a totes, va amb la primera
+    const lluny = l.filter((z) => z.horitzo).pop(); // l'horitzó, comú a totes: el de la darrera carpeta que en porti
     if (!lluny) return;
     for (const z of l) F.amplia(z, base + z.url);
     const trossos = l.flatMap((z) => z.trossos.map(([c, r, w, h]) => ({ c, r, w, h, d: z.url })));
