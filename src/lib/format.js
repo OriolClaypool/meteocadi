@@ -62,6 +62,12 @@ export function num(v, dec = 1) {
   return Number(v) < 0 && Number(s.replace(',', '.')) !== 0 ? `−${s}` : s;
 }
 
+// Amb signe sempre ("+3,2", "−1,5", "0,0"): per a les variacions
+export function signed(v, dec = 1) {
+  const s = num(v, dec);
+  return Number(v) > 0 && /[1-9]/.test(s) ? `+${s}` : s;
+}
+
 export function temp(v, dec = 1) {
   return v == null || isNaN(v) ? '—' : `${num(v, dec)}°`;
 }

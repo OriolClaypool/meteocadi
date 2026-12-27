@@ -4,6 +4,7 @@
 import { STATIONS, shortName } from '../../lib/stations.js';
 import { todayMadrid, hourMadrid, dayMonth, parseDay } from '../../lib/format.js';
 import { archiveFor } from '../arxiu-dades.js';
+import { loadHours, variacio24 } from '../variacio.js';
 import { periodRows } from './periode.js';
 import {
   loadFonts, loadIcons, drawResum, drawRanking, drawRankingWide, drawNeu, drawPrevisioTauler, WIDE, POST, drawPrevisio, layoutPrevisio, rankSentence, capFirst, WEATHER, PHENOMENA,
@@ -158,7 +159,9 @@ export async function startEstudi() {
   };
   const catMode = () => tpl === 'ranquing' && rankNet === 'cat';
   // Temperatura d'ara: només amb les dades d'avui (la darrera lectura)
-  const isAra = () => rankVar === 'ara' || rankVar === 'arafred';
+  const isAra = () => rankVar === 'ara' || rankVar === 'arafred' || isVar();
+  // Variació en 24 hores: 'puja' (primer on més ha pujat) o 'baixa'
+  const isVar = () => rankVar === 'puja' || rankVar === 'baixa';
   // "20:30" → "a les 20:30"; "01:05" → "a la 1:05"
   const aLaHora = (t) => { const h = t.replace(/^0(?=\d)/, ''); return h.startsWith('1:') ? `a la ${h}` : `a les ${h}`; };
   let rankOrder = 'calor';
@@ -260,7 +263,7 @@ export async function startEstudi() {
     const j = await getXema(url, kind === 'avui' || kind === '24h');
     // Temperatura d'ara: la darrera lectura de cada estació (amb el portal endarrerit no n'hi ha)
     const rows = (j.stations || []).map((s) => ({
-      id: s.id, name: s.name, alt: s.alt ?? 0, com: s.com, t: kind === 'avui' && !(j.lag > 180) ? s.t ?? null : null, max: s.tmax, min: s.tmin, gust: s.gust, rain: s.rinc ? null : s.rain, susp: !!s.inc,
+      id: s.id, name: s.name, alt: s.alt ?? 0, com: s.com, t: kind === 'avui' && !(j.lag > 180) ? s.t ?? null : null, dt: kind === 'avui' && !(j.lag > 180) ? s.dt ?? null : null, max: s.tmax, min: s.tmin, gust: s.gust, rain: s.rinc ? null : s.rain, susp: !!s.inc,
     }));
     let time = '', note = '';
     if (kind !== 'ahir' && kind !== 'dia' && j.latest) {
@@ -291,12 +294,12 @@ export async function startEstudi() {
     const today = todayMadrid();
     const yest = addDays(today, -1);
     if (choice === 'avui') {
-      const j = await getLive();
+      const [j, hrs] = await Promise.all([getLive(), loadHours()]);
       const rows = [];
       for (const s of STATIONS) {
         const v = j.stations?.[s.id];
         if (!v || v.stale || (v.max == null && v.min == null && v.temp == null)) continue;
-        rows.push({ id: s.id, name: shortName(s), alt: s.alt, t: v.temp ?? null, max: v.max, min: v.min, gust: v.gustMax, rain: v.rain, susp: false });
+        rows.push({ id: s.id, name: shortName(s), alt: s.alt, t: v.temp ?? null, dt: variacio24(hrs, s.id, v).dt, max: v.max, min: v.min, gust: v.gustMax, rain: v.rain, susp: false });
       }
       const time = hourMadrid(new Date(j.updated));
       return { date: today, kind: 'avui', time, rows, note: `Dades en directe de les ${time}. S'actualitzen cada 15 minuts.` };
@@ -399,7 +402,8 @@ export async function startEstudi() {
       const key = `${d.kind === 'range' ? `${d.from}..${d.to}` : d.date}|${rankVar}|${d.kind}|${net}`;
       if (sentence.key !== key) sentence = { key, text: rankSentence(d.rows, rankVar, net), edited: false };
       if ($('sentence').value !== sentence.text) $('sentence').value = sentence.text;
-      const when = isAra() && d.time ? aLaHora(d.time) : d.kind === 'ahir' ? "d'ahir" : d.kind === 'avui' ? "d'avui" : d.kind === '24h' ? 'de les darreres 24 h' : d.kind === 'range' ? delAl(d.from, d.to) : delDia(d.date);
+      // Variació: a la completa, l'hora va a la línia de la data (el títol no hi cabria)
+      const when = isVar() && d.time ? (rankSty === 'net' ? `respecte d'ahir ${aLaHora(d.time)}` : 'en 24 hores') : isAra() && d.time ? aLaHora(d.time) : d.kind === 'ahir' ? "d'ahir" : d.kind === 'avui' ? "d'avui" : d.kind === '24h' ? 'de les darreres 24 h' : d.kind === 'range' ? delAl(d.from, d.to) : delDia(d.date);
       (rankFmt === 'wide' ? drawRankingWide : drawRanking)(ctx, { date: d.date, from: d.from, to: d.to, days: d.kind === 'range' ? spanDays(d.from, d.to) : 1, when, variable: rankVar, rows: d.rows, sentence: sentence.text, net, kind: d.kind, time: d.time, fmt: rankFmt, clean: rankSty === 'net' });
     }
     lastData = d;
@@ -803,7 +807,7 @@ export async function startEstudi() {
       draw();
     }),
   );
-  // Variable del rànquing. "Temp. ara" és la darrera lectura: passa el dia a "Avui" i hi surt l'ordre (de més calor a
+  // Variable del rànquing. "Temp. ara" i "Variació 24 h" són de la darrera lectura: passen el dia a "Avui" i hi surt l'ordre (de més calor a
   // més fred o al revés); triar un altre dia torna a les màximes
   function setChoice(c) {
     choice = c;
@@ -811,15 +815,22 @@ export async function startEstudi() {
     $('otherDate').hidden = choice !== 'altre';
     $('rangeBox').hidden = choice !== 'range';
   }
+  // La temperatura d'ara i la variació tenen dos ordres (rankOrder)
+  const byOrder = (v) => (v === 'ara' ? (rankOrder === 'fred' ? 'arafred' : 'ara') : v === 'variacio' ? (rankOrder === 'fred' ? 'baixa' : 'puja') : v);
   function syncVar() {
-    const ara = rankVar === 'ara' || rankVar === 'arafred';
-    document.querySelectorAll('[data-var]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.var === (ara ? 'ara' : rankVar))));
+    const ara = isAra();
+    const group = isVar() ? 'variacio' : ara ? 'ara' : rankVar;
+    document.querySelectorAll('[data-var]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.var === group)));
     $('rankOrder').hidden = !ara;
-    document.querySelectorAll('[data-order]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.order === rankOrder)));
+    document.querySelectorAll('[data-order]').forEach((x) => {
+      x.setAttribute('aria-pressed', String(x.dataset.order === rankOrder));
+      const hot = x.dataset.order === 'calor';
+      x.textContent = isVar() ? (hot ? 'Més pujada primer' : 'Més baixada primer') : hot ? 'Més calor primer' : 'Més fred primer';
+    });
   }
   document.querySelectorAll('[data-var]').forEach((b) =>
     b.addEventListener('click', () => {
-      rankVar = b.dataset.var === 'ara' ? (rankOrder === 'fred' ? 'arafred' : 'ara') : b.dataset.var;
+      rankVar = byOrder(b.dataset.var);
       if (isAra() && choice !== 'avui') setChoice('avui');
       syncVar();
       draw();
@@ -828,7 +839,7 @@ export async function startEstudi() {
   document.querySelectorAll('[data-order]').forEach((b) =>
     b.addEventListener('click', () => {
       rankOrder = b.dataset.order;
-      rankVar = rankOrder === 'fred' ? 'arafred' : 'ara';
+      rankVar = byOrder(isVar() ? 'variacio' : 'ara');
       syncVar();
       draw();
     }),

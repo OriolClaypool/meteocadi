@@ -3,7 +3,7 @@
 // Les dades es carreguen al navegador des de /api/xema i /api/ara; els límits comarcals, des de /api/comarques.
 // Període: avui (des de mitjanit), les darreres 24 hores (/api/xema/24h), un dia anterior (/api/xema/AAAA-MM-DD, i les
 // nostres estacions de l'arxiu diari, /estudi-dades.json) o diversos dies, fins a 31 (/api/xema/AAAA-MM-DD..AAAA-MM-DD,
-// amb l'arxiu i, si inclou avui, /api/ara). Es pot enllaçar amb #24h, #neu, #AAAA-MM-DD o #AAAA-MM-DD..AAAA-MM-DD.
+// amb l'arxiu i, si inclou avui, /api/ara). Es pot enllaçar amb #24h, #neu, #variacio, #AAAA-MM-DD o #AAAA-MM-DD..AAAA-MM-DD.
 // Dues versions: la pública (/mapa/catalunya), només per consultar, amb marca d'aigua i sense desar la imatge,
 // i la interna (/estudi/mapa, internal), que exposa l'estat del mapa perquè la pàgina en faci les imatges per a xarxes
 // i té un període més, "Última hora" (#1h): la pluja de l'última hora amb la forma del radar del Meteocat
@@ -36,7 +36,7 @@ const RADAR_DAYS = radarDays();
 <script type="application/json" id="cmRadarDays" set:html={JSON.stringify(RADAR_DAYS)}></script>
 <slot name="after-map" />
 <p class="cm-note">
-  Dades: <a href="https://www.meteo.cat/" rel="noopener" target="_blank">Servei Meteorològic de Catalunya</a> (Xarxa d'Estacions Meteorològiques Automàtiques, a través de les <a href="https://analisi.transparenciacatalunya.cat/Medi-Ambient/Dades-meteorol-giques-de-la-XEMA/nzvn-apee" rel="noopener" target="_blank">dades obertes de la Generalitat</a>) i xarxa Meteocadí (voltades en negre). A la pluja (avui, les darreres 24 hores i els dies dels darrers tres mesos), també els pluviòmetres de l'<a href="https://aca.gencat.cat/" rel="noopener" target="_blank">Agència Catalana de l'Aigua</a> (dades obertes en temps real). Límits comarcals: ICGC. Altitud i relleu del terreny: Mapzen Terrain Tiles (EU-DEM, fet amb dades de Copernicus finançades per la Unió Europea, i SRTM, de l'USGS). Vent animat: previsió immediata del model AROME-PI de <a href="https://meteofrance.com/" rel="noopener" target="_blank">Météo-France</a> (Llicència Oberta 2.0) per al quart d'hora en curs; mostra cap on bufa i amb quina força, no és una mesura de les estacions. Pluja (avui, les darreres 24 hores i els dies anteriors que ja tenim desats): entre estacions, la forma la dona la composició europea de radars <a href="https://www.eumetnet.eu/observations/weather-radar-network/" rel="noopener" target="_blank">OPERA d'EUMETNET</a> (CC BY 4.0), la mateixa del <a href="/radar">radar de pluja</a>. Neu: només la mesuren una vintena d'estacions del Meteocat, gairebé totes al Pirineu; el color s'estima amb aquestes mesures i l'altitud del terreny, i lluny d'un sensor pot diferir força de la neu que hi ha (en mitjana, uns 30 cm a l'alta muntanya). La neu nova és el que ha pujat el gruix en 24 hores: el vent i l'assentament també hi compten. El mapa de color és una estimació entre estacions (a la temperatura, tenint en compte l'altitud del terreny): serveix per veure com es reparteix, no el valor exacte d'un punt, i al vent és només orientatiu, perquè canvia molt d'un lloc a l'altre. Amb el selector d'estacions pots veure-les totes, deixar-ne només una per capital de comarca o amagar-les; per defecte hi surten les que hi caben, i en apropar-te al mapa en van apareixent més. Són dades automàtiques sense validar: una lectura estranya pot ser un error del sensor. Quan les etiquetes no hi caben, algunes estacions es mostren com un punt: toca-les o apropa't per veure'n el valor.
+  Dades: <a href="https://www.meteo.cat/" rel="noopener" target="_blank">Servei Meteorològic de Catalunya</a> (Xarxa d'Estacions Meteorològiques Automàtiques, a través de les <a href="https://analisi.transparenciacatalunya.cat/Medi-Ambient/Dades-meteorol-giques-de-la-XEMA/nzvn-apee" rel="noopener" target="_blank">dades obertes de la Generalitat</a>) i xarxa Meteocadí (voltades en negre). A la pluja (avui, les darreres 24 hores i els dies dels darrers tres mesos), també els pluviòmetres de l'<a href="https://aca.gencat.cat/" rel="noopener" target="_blank">Agència Catalana de l'Aigua</a> (dades obertes en temps real). Límits comarcals: ICGC. Altitud i relleu del terreny: Mapzen Terrain Tiles (EU-DEM, fet amb dades de Copernicus finançades per la Unió Europea, i SRTM, de l'USGS). Vent animat: previsió immediata del model AROME-PI de <a href="https://meteofrance.com/" rel="noopener" target="_blank">Météo-France</a> (Llicència Oberta 2.0) per al quart d'hora en curs; mostra cap on bufa i amb quina força, no és una mesura de les estacions. Pluja (avui, les darreres 24 hores i els dies anteriors que ja tenim desats): entre estacions, la forma la dona la composició europea de radars <a href="https://www.eumetnet.eu/observations/weather-radar-network/" rel="noopener" target="_blank">OPERA d'EUMETNET</a> (CC BY 4.0), la mateixa del <a href="/radar">radar de pluja</a>. Variació en 24 h: la darrera lectura de cada estació menys la de la mateixa hora del dia abans (vermell, ara fa més calor; blau, ara fa més fred); a la xarxa Meteocadí, la d'ahir surt de les mitjanes horàries. Neu: només la mesuren una vintena d'estacions del Meteocat, gairebé totes al Pirineu; el color s'estima amb aquestes mesures i l'altitud del terreny, i lluny d'un sensor pot diferir força de la neu que hi ha (en mitjana, uns 30 cm a l'alta muntanya). La neu nova és el que ha pujat el gruix en 24 hores: el vent i l'assentament també hi compten. El mapa de color és una estimació entre estacions (a la temperatura, tenint en compte l'altitud del terreny): serveix per veure com es reparteix, no el valor exacte d'un punt, i al vent és només orientatiu, perquè canvia molt d'un lloc a l'altre. Amb el selector d'estacions pots veure-les totes, deixar-ne només una per capital de comarca o amagar-les; per defecte hi surten les que hi caben, i en apropar-te al mapa en van apareixent més. Són dades automàtiques sense validar: una lectura estranya pot ser un error del sensor. Quan les etiquetes no hi caben, algunes estacions es mostren com un punt: toca-les o apropa't per veure'n el valor.
 </p>
 {internal && (
   <p class="cm-note">
@@ -156,6 +156,7 @@ const RADAR_DAYS = radarDays();
   import CONTORN from '../lib/catalunya-contorn.json';
   import { FB, FIELD, HI, computeField, comarquesMask, loadRelief, toCanvas, fieldColor, lowSun } from '../scripts/camp.js';
   import { computeSnow, loadDemNeu, oddSensors } from '../scripts/camp-neu.js';
+  import { loadHours, variacio24 } from '../scripts/variacio.js';
   import { rainClasses, snowClasses } from '../lib/escales.js';
   import { createFlux } from '../scripts/vent-flux.js';
   import { radarToday, radar24h, radarDays } from '../scripts/pluja-radar.js';
@@ -164,10 +165,10 @@ const RADAR_DAYS = radarDays();
   let rainScale = rainClasses(0);
   // Etiquetes i llegenda amb la mateixa escala que el mapa de color
   const fc = (key: string) => (v: number) => fieldColor(key, v);
-  import { tempColorLight, num, dirLabel, hourMadrid, todayMadrid, dayName, dayMonth, longDate, desDe } from '../lib/format.js';
+  import { tempColorLight, num, signed, dirLabel, hourMadrid, todayMadrid, dayName, dayMonth, longDate, desDe } from '../lib/format.js';
 
   type St = { id: string; name: string; lat: number; lng: number; alt: number | null; com?: string; mun?: string; mc?: boolean; aca?: boolean; slug?: string;
-    t: number | null; tmax: number | null; tmin: number | null; rain: number | null; wind: number | null; dir: number | null; gust: number | null; hr: number | null; snow: number | null; nova?: number | null; odd?: boolean; inc?: boolean; rinc?: boolean };
+    t: number | null; t24?: number | null; dt?: number | null; tmax: number | null; tmin: number | null; rain: number | null; wind: number | null; dir: number | null; gust: number | null; hr: number | null; snow: number | null; nova?: number | null; odd?: boolean; inc?: boolean; rinc?: boolean };
 
   const month = Number(todayMadrid().slice(5, 7));
   const snowSeason = month >= 11 || month <= 5;
@@ -175,6 +176,7 @@ const RADAR_DAYS = radarDays();
   // title: títol de la imatge per a xarxes (segona part en color); unit: unitat a la llegenda de la imatge
   const VARS = [
     { key: 't', label: 'Temperatura', legend: 'Temperatura ara (°C)', title: ['Temperatura', 'ara a Catalunya'], accent: '#c2410c', unit: 'Temperatura (°C)', fmt: (v: number) => num(v), color: fc('t'), steps: [-5, 0, 5, 10, 15, 20, 25, 30, 35], two: true },
+    { key: 'dt', label: 'Variació 24 h', legend: 'Variació en 24 h (°C)', title: ['Variació de temperatura', 'en 24 hores'], accent: '#b91c1c', unit: 'Variació en 24 h (°C)', fmt: (v: number) => signed(v), color: fc('dt'), steps: [-15, -10, -6, -3, 0, 3, 6, 10, 15], two: true, diff: true },
     { key: 'tmax', label: 'Màxima', legend: "Màxima d'avui (°C)", noun: 'Màxima', u: '°C', t1: 'Temperatura màxima', title: ['Temperatura màxima', "d'avui a Catalunya"], accent: '#c2410c', unit: 'Màxima (°C)', fmt: (v: number) => num(v), color: fc('tmax'), steps: [0, 5, 10, 15, 20, 25, 30, 35], two: true, today: true },
     { key: 'tmin', label: 'Mínima', legend: "Mínima d'avui (°C)", noun: 'Mínima', u: '°C', t1: 'Temperatura mínima', title: ['Temperatura mínima', "d'avui a Catalunya"], accent: '#0369a1', unit: 'Mínima (°C)', fmt: (v: number) => num(v), color: fc('tmin'), steps: [-10, -5, 0, 5, 10, 15, 20, 25], two: true, low: true, today: true },
     { key: 'rain', label: 'Pluja', legend: "Pluja d'avui (mm)", noun: 'Pluja', u: 'mm', t1: 'Pluja', title: ["Pluja d'avui", 'a Catalunya'], accent: '#1d4ed8', unit: 'Pluja (mm)', fmt: (v: number) => num(v), color: (v: number) => (v < rainScale.floor ? '#e2e8f0' : fieldColor('rain', v)), steps: [], today: true },
@@ -225,10 +227,12 @@ const RADAR_DAYS = radarDays();
   // Títol curt de la imatge neta (una línia, el quan en color) i la seva icona: "Temperatura a les 15:30",
   // "Pluja d'avui fins a les 15:30", "Pluja del 18 d'octubre"
   const SHORT_NOW: Record<string, string> = { t: 'Temperatura', wind: 'Vent', hr: 'Humitat', snow: 'Gruix de neu', nova: 'Neu nova en 24 h' };
-  const SHORT_ICON: Record<string, string> = { t: 'temp', tmax: 'temp', tmin: 'temp', rain: 'rain', gust: 'wind', wind: 'wind', hr: 'hum', snow: 'snow', nova: 'snow' };
+  const SHORT_ICON: Record<string, string> = { t: 'temp', dt: 'temp', tmax: 'temp', tmin: 'temp', rain: 'rain', gust: 'wind', wind: 'wind', hr: 'hum', snow: 'snow', nova: 'snow' };
   const shortOf = (v: any, when: Date) => {
     const h = hourMadrid(when);
-    const title = !v.today ? [SHORT_NOW[v.key] ?? v.label, ` a les ${h}`]
+    // La variació diu respecte de quan: "Temperatura respecte d'ahir a les 11:30"
+    const title = v.diff ? ['Temperatura', ` respecte d'ahir a les ${h}`]
+      : !v.today ? [SHORT_NOW[v.key] ?? v.label, ` a les ${h}`]
       : period.kind === 'today' ? [`${v.noun} d'avui`, ` fins a les ${h}`]
       : period.kind === '1h' ? [`${v.noun} de l'última hora`, ` fins a les ${h}`]
       : period.kind === '24h' ? [`${v.noun} de les darreres 24 h`, ` fins a les ${h}`]
@@ -626,11 +630,13 @@ const RADAR_DAYS = radarDays();
   // Pluja: les classes de 300 i 400 mm només surten a la llegenda quan hi ha acumulats tan grans (diversos dies)
   // Pluja: classes segons el valor més alt (rainClasses: amb acumulats grans, menys classes de baix i més de dalt)
   const stepsOf = (v: any) => (v.key === 'rain' ? rainScale.steps : v.snow ? snowClasses(v.key, Math.max(0, ...stations.map((s) => val(s) ?? 0))) : v.steps);
+  // Números de la llegenda: a la variació, amb signe
+  const stepLabel = (v: any, s: number) => (v.diff ? signed : num)(s, s % 1 ? 1 : 0);
   const isStep = (v: any) => !!(FIELD as any)[v.key]?.step;
   function legend() {
     const el = document.getElementById('cmLegend');
     if (!el) return;
-    el.innerHTML = `<b>${legendOf(cur)}</b><div class="sw${isStep(cur) ? ' is-step' : ''}">${stepsOf(cur).map((s: number) => `<span><i style="background:${cur.color(s)}"></i><em>${num(s, s % 1 ? 1 : 0)}</em></span>`).join('')}</div><div class="cm-fl"><button type="button" id="cmFieldBtn" aria-pressed="${fieldOn}">Mapa de color</button><button type="button" id="cmFluxBtn" aria-pressed="${fluxOn && fluxCan()}">Vent animat</button></div><div class="cm-fln"><span id="cmFieldNote"></span><span id="cmFluxNote"></span></div><label class="cm-op">Intensitat<input type="range" id="cmOp" min="0.25" max="1.6" step="0.05" value="${intensity}" aria-label="Intensitat del mapa de color" /></label>`;
+    el.innerHTML = `<b>${legendOf(cur)}</b><div class="sw${isStep(cur) ? ' is-step' : ''}">${stepsOf(cur).map((s: number) => `<span><i style="background:${cur.color(s)}"></i><em>${stepLabel(cur, s)}</em></span>`).join('')}</div><div class="cm-fl"><button type="button" id="cmFieldBtn" aria-pressed="${fieldOn}">Mapa de color</button><button type="button" id="cmFluxBtn" aria-pressed="${fluxOn && fluxCan()}">Vent animat</button></div><div class="cm-fln"><span id="cmFieldNote"></span><span id="cmFluxNote"></span></div><label class="cm-op">Intensitat<input type="range" id="cmOp" min="0.25" max="1.6" step="0.05" value="${intensity}" aria-label="Intensitat del mapa de color" /></label>`;
     L.DomEvent.disableClickPropagation(el);
     el.querySelector('#cmFieldBtn')?.addEventListener('click', () => { fieldOn = !fieldOn; field(); });
     el.querySelector('#cmFluxBtn')?.addEventListener('click', () => {
@@ -686,6 +692,8 @@ const RADAR_DAYS = radarDays();
     const rows: [string, string][] = [];
     const add = (label: string, v: number | null, f: (x: number) => string) => v != null && rows.push([label, f(v)]);
     add('Temperatura', s.t, (v) => `${num(v)} °C`);
+    add('Fa 24 hores', s.t24 ?? null, (v) => `${num(v)} °C`);
+    add('Variació en 24 h', s.dt ?? null, (v) => `${signed(v)} °C`);
     const sf = per().short;
     add(`Màxima ${sf}`, s.tmax, (v) => `${num(v)} °C`);
     add(`Mínima ${sf}`, s.tmin, (v) => `${num(v)} °C`);
@@ -739,7 +747,8 @@ const RADAR_DAYS = radarDays();
   // Prioritat de les etiquetes quan es trepitgen: primer les de Meteocadí, després les més extremes
   function priority() {
     const vs = stations.filter((s) => val(s) != null).map((s) => val(s) as number).sort((a, b) => a - b);
-    const med = vs.length ? vs[Math.floor(vs.length / 2)] : 0;
+    // A la variació, les més extremes són les que més han canviat (lluny de zero, no de la mediana)
+    const med = vs.length && !(cur as any).diff ? vs[Math.floor(vs.length / 2)] : 0;
     return (s: St) => {
       const v = val(s) as number;
       return (s.mc ? 1e6 : 0) + ((cur as any).two ? Math.abs(v - med) : v);
@@ -782,12 +791,15 @@ const RADAR_DAYS = radarDays();
     const hi = [...list].sort((a, b) => (val(b) as number) - (val(a) as number)).slice(0, 6);
     const lo = [...list].sort((a, b) => (val(a) as number) - (val(b) as number)).slice(0, 6);
     const lowFirst = (cur as any).low;
-    const cards = (cur as any).two
+    // Variació: on ha pujat i on ha baixat (si no ha pujat o no ha baixat enlloc, ho diu)
+    const cards = (cur as any).diff
+      ? [['On més ha pujat', hi.filter((s) => (val(s) as number) > 0)], ['On més ha baixat', lo.filter((s) => (val(s) as number) < 0)]]
+      : (cur as any).two
       ? lowFirst
         ? [['Les més baixes', lo], ['Les més altes', hi]]
         : [['Les més altes', hi], ['Les més baixes', lo]]
       : [['Els valors més alts', hi]];
-    box.innerHTML = cards.map(([t, l]) => `<div class="card"><h2>${legendOf(cur)} · ${t}</h2><ol>${(l as St[]).map(item).join('')}</ol></div>`).join('');
+    box.innerHTML = cards.map(([t, l]) => `<div class="card"><h2>${legendOf(cur)} · ${t}</h2>${(l as St[]).length ? `<ol>${(l as St[]).map(item).join('')}</ol>` : '<p>Ara mateix, enlloc.</p>'}</div>`).join('');
   }
 
   // Botons de variable
@@ -880,6 +892,8 @@ const RADAR_DAYS = radarDays();
     else if (h === '1h' && INTERNAL) setPeriod({ kind: '1h' }, false);
     else if (isDate(h) && h <= yesterday()) setPeriod({ kind: 'day', date: h }, false);
     else if (r) setPeriod(r, false);
+    // #variacio: la variació de temperatura en 24 hores
+    else if (h === 'variacio') varBtns.get(VARS.find((v) => v.key === 'dt'))?.click();
     // #neu: el gruix de neu (hi porten les adreces antigues de /neu); fora de temporada, la temperatura de sempre
     else if (h === 'neu') varBtns.get(VARS.find((v) => v.key === 'snow'))?.click();
   }
@@ -975,7 +989,7 @@ const RADAR_DAYS = radarDays();
           creditNet: `Dades: Servei Meteorològic de Catalunya (XEMA, dades obertes de la Generalitat)${aca ? ", Agència Catalana de l'Aigua" : ''} i xarxa Meteocadí.${radarSrc ? ` Radar: ${radarSrc}.` : ''} Límits: ICGC.`,
           comarques,
           field: hasField ? { canvas: fieldRaw!.canvas, bounds: FB, alpha: Math.min(0.97, fieldRaw!.alpha * intensity), note: fieldRaw!.note } : null,
-          legend: { title: cur.unit, bands: isStep(cur), steps: stepsOf(cur).map((s: number) => ({ color: cur.color(s), label: num(s, s % 1 ? 1 : 0) })) },
+          legend: { title: cur.unit, bands: isStep(cur), steps: stepsOf(cur).map((s: number) => ({ color: cur.color(s), label: stepLabel(cur, s) })) },
         };
       },
     };
@@ -1028,13 +1042,6 @@ const RADAR_DAYS = radarDays();
   // (/estudi-hores.json, el darrer dia arxivat; l'hora on comença la finestra compta la part que hi entra) i el que porta
   // d'avui de /api/ara (màxima, mínima, ratxa i pluja des de mitjanit). Si ahir encara no és a l'arxiu (abans de les 6
   // del matí) o hi falta l'estació, no es dona cap valor. Una variable descartada avui o ahir es queda sense valor.
-  let hoursCache: any = null;
-  async function loadHours() {
-    if (hoursCache && hoursCache.at > Date.now() - 30 * 60e3) return hoursCache.j;
-    const j = await fetch('/estudi-hores.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    if (j) hoursCache = { j, at: Date.now() };
-    return j;
-  }
   function from24(id: string, d: any, hrs: any, startMs: number) {
     const v = hrs?.s?.[id];
     const start = new Date(startMs);
@@ -1114,7 +1121,7 @@ const RADAR_DAYS = radarDays();
       fetch(xurl).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       needsAra ? loadAra(force).catch(() => null) : null,
       p.kind === 'day' ? archiveFor(p.date) : p.kind === 'range' ? archiveFor(p.from, p.to) : null,
-      p.kind === '24h' ? loadHours() : null,
+      p.kind === '24h' || p.kind === 'today' ? loadHours() : null,
       acaUrl ? fetch(acaUrl).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null,
     ]);
     if (seq !== loadSeq) return; // mentrestant s'ha triat un altre període
@@ -1164,7 +1171,7 @@ const RADAR_DAYS = radarDays();
       }
       const d = ara[st.id];
       if (!d || d.stale) continue;
-      const now = { t: d.temp ?? null, wind: d.wind ?? null, dir: d.dir ?? null, hr: d.hum ?? null };
+      const now = { t: d.temp ?? null, wind: d.wind ?? null, dir: d.dir ?? null, hr: d.hum ?? null, ...variacio24(hrs, st.id, d) };
       if (p.kind === '1h') {
         const end = hourEnd!.getTime();
         list.push({ ...base, ...now, tmax: null, tmin: null, gust: null, rain: rainWindow(d, end - 3600e3, end) });

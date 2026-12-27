@@ -20,13 +20,15 @@ export const toPx = (lng, lat) => [((lng - FB.lng0) / (FB.lng1 - FB.lng0)) * FW,
 
 // Escales de color (compartides amb l'estudi): src/lib/escales.js. Les etiquetes del mapa i la llegenda fan servir
 // els mateixos colors (fieldColor), perquè quadrin amb el fons.
-import { TSTOP, RSTOP, WSTOP, HSTOP, NSTOP, NOVASTOP, ramp, fieldColor } from '../lib/escales.js';
+import { TSTOP, DSTOP, RSTOP, WSTOP, HSTOP, NSTOP, NOVASTOP, ramp, fieldColor } from '../lib/escales.js';
 export { ramp, fieldColor };
 
 // Variables amb capa de color. rain: transparent on no ha plogut o no hi ha cap estació a menys de 35 km;
 // log: s'interpola log(1 + valor) (l'escala de la pluja és gairebé logarítmica); step: colors per classes, sense degradat
 export const FIELD = {
   t: { stops: TSTOP, alpha: 0.66, dem: true },
+  // Variació en 24 hores: s'interpola tal com és, sense l'altitud (la diferència ja en treu l'efecte)
+  dt: { stops: DSTOP, alpha: 0.8 },
   tmax: { stops: TSTOP, alpha: 0.66, dem: true },
   tmin: { stops: TSTOP, alpha: 0.66, dem: true },
   rain: { stops: RSTOP, alpha: 0.94, min: 0.1, maxKm: 35, log: true, step: true },

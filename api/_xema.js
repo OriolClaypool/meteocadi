@@ -109,6 +109,18 @@ const latestRows = (now) =>
     $limit: '20000',
   });
 
+// Temperatura de fa 24 hores: les lectures que corresponen a les de les darreres 3 hores (latestRows), un dia abans. És un
+// complement (la variació en 24 hores): si la consulta falla o triga massa, la resposta surt igual, sense dt.
+const prevRows = (now) =>
+  Promise.race([
+    get('nzvn-apee.json', {
+      $select: 'codi_estacio,data_lectura,valor_lectura',
+      $where: `data_lectura>='${floating(new Date(now.getTime() - 27.5 * H))}' AND data_lectura<='${floating(new Date(now.getTime() - 23.5 * H))}' AND codi_variable='32'`,
+      $limit: '5000',
+    }),
+    wait(9000).then(() => []),
+  ]).catch(() => []);
+
 // Lectura més nova del portal (data_lectura, en UTC) o null. Serveix per saber fins on arriben les dades quan el
 // portal s'atura: el 8/10/2026, a migdia, la lectura més nova encara era la de la 1:00 (hora local) de la matinada.
 const newestRow = () =>
@@ -209,7 +221,7 @@ export async function xemaRange(from, to, now = new Date()) {
 // period: { kind: 'today' | '24h' | 'day', date? }. Retorna { updated, latest, period, source, stations }.
 // Per a un dia anterior no hi ha valors actuals (temperatura, vent, humitat, neu): només els del dia sencer.
 export async function xemaData(period, now = new Date()) {
-  let start, end = null, stationsMeta, latest = [], today;
+  let start, end = null, stationsMeta, latest = [], today, prev = [];
   const live = period.kind !== 'day';
   if (period.kind === 'day') {
     start = midnightOf(period.date);
@@ -217,10 +229,10 @@ export async function xemaData(period, now = new Date()) {
     [stationsMeta, today] = await Promise.all([meta(), aggRows(start, end)]);
   } else if (period.kind === 'today') {
     start = midnightOf(ymdMadrid(now));
-    [stationsMeta, latest, today] = await Promise.all([meta(), latestRows(now), aggRows(start, null)]);
+    [stationsMeta, latest, today, prev] = await Promise.all([meta(), latestRows(now), aggRows(start, null), prevRows(now)]);
   } else {
     // Darreres 24 hores: les 48 mitges hores que acaben a la lectura més nova
-    [stationsMeta, latest] = await Promise.all([meta(), latestRows(now)]);
+    [stationsMeta, latest, prev] = await Promise.all([meta(), latestRows(now), prevRows(now)]);
   }
   let newest = null;
   for (const row of latest) if (!newest || row.data_lectura > newest) newest = row.data_lectura;
@@ -239,6 +251,16 @@ export async function xemaData(period, now = new Date()) {
     const k = `${row.codi_estacio}|${row.codi_variable}`;
     if (!last[k]) last[k] = { v: n(row.valor_lectura), t: row.data_lectura };
   }
+  // Temperatura exactament 24 hores abans de la darrera lectura de cada estació; si falta aquella mitja hora, la mitjana
+  // de l'anterior i la següent (cal que hi siguin totes dues)
+  const before = {};
+  for (const row of prev) before[`${row.codi_estacio}|${row.data_lectura.slice(0, 19)}`] = lim(n(row.valor_lectura), -40, 48);
+  const t24Of = (id, dl) => {
+    const at = (min) => before[`${id}|${floating(new Date(Date.parse(`${dl.slice(0, 19)}Z`) - 24 * H + min * 60e3))}`] ?? null;
+    if (at(0) != null) return at(0);
+    const a = at(-30), b = at(30);
+    return a != null && b != null ? r1((a + b) / 2) : null;
+  };
   // Pluja de la darrera hora amb dades: les dues lectures semihoràries més noves de cada estació. r1hEnd: el final de
   // l'hora que sumen, si les dues lectures són seguides (el període "Última hora" del mapa de l'estudi només fa servir les
   // estacions que acaben a la mateixa hora)
@@ -284,6 +306,8 @@ export async function xemaData(period, now = new Date()) {
     .map((s) => {
       const id = s.codi_estacio;
       const t = L(id, '32');
+      const temp = lim(t?.v ?? null, -40, 48);
+      const t24 = temp != null ? t24Of(id, t.t) : null;
       const wind = L(id, '30', '48', '46');
       const dir = L(id, '31', '49', '47');
       return {
@@ -294,8 +318,11 @@ export async function xemaData(period, now = new Date()) {
         alt: n(s.altitud),
         com: plain(s.nom_comarca),
         mun: plain(s.nom_municipi),
-        t: lim(t?.v ?? null, -40, 48),
+        t: temp,
         time: t ? `${t.t.slice(0, 19)}Z` : null,
+        // Temperatura de fa 24 hores i variació (més de 25 °C d'un dia a l'altre és un error del sensor)
+        t24,
+        dt: t24 != null ? lim(r1(temp - t24), -25, 25) : null,
         hr: lim(L(id, '33')?.v ?? null, 1, 100),
         wind: lim(kmh(wind?.v ?? null), 0, 200),
         dir: dir?.v ?? null,

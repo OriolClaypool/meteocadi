@@ -40,9 +40,14 @@ export function snowClasses(key, max) {
   return all.slice(0, i < 0 ? all.length : Math.max(6, i + 1));
 }
 
+// Variació de temperatura en 24 hores (°C): divergent, blau si ha baixat, vermell si ha pujat i gairebé blanc al zero.
+// Simètrica, perquè la mateixa variació cap amunt o cap avall es vegi igual de forta.
+export const DSTOP = [[-15, 30, 27, 120], [-10, 29, 78, 216], [-6, 59, 130, 246], [-3, 147, 197, 253], [-1, 214, 232, 252], [0, 246, 246, 244],
+  [1, 253, 226, 215], [3, 252, 165, 140], [6, 239, 83, 60], [10, 200, 25, 30], [15, 120, 10, 30]];
+
 // stops i si la variable va per classes (step) o en degradat
 export const SCALES = {
-  t: { stops: TSTOP }, tmax: { stops: TSTOP }, tmin: { stops: TSTOP },
+  t: { stops: TSTOP }, dt: { stops: DSTOP }, tmax: { stops: TSTOP }, tmin: { stops: TSTOP },
   rain: { stops: RSTOP, step: true },
   gust: { stops: WSTOP }, wind: { stops: WSTOP },
   hr: { stops: HSTOP },

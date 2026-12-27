@@ -1,7 +1,7 @@
 // Estudi · dibuix de les imatges verticals (1080 × 1920) per a Stories i X.
 // Tres plantilles amb el mateix sistema: capçalera (data + títol en dues línies, la segona en color),
 // contingut i peu amb meteocadi.cat. Marges pensats per a Stories: capçalera a 180 px, peu a ~1.700 px.
-import { num, dayName, dayMonth, cap, parseDay } from '../../lib/format.js';
+import { num, signed, dayName, dayMonth, cap, parseDay } from '../../lib/format.js';
 import { SCALES, fieldColor, readableOn, inkOn, rainClasses } from '../../lib/escales.js';
 import { iconBadge } from '../icones.js';
 
@@ -482,11 +482,17 @@ export const RANK_VARS = {
   // Temperatura d'ara (la darrera lectura): de més calor a més fred o al revés
   ara: { t1: 'La temperatura', short: 'Temperatura', icon: 'temp', key: 't', dir: 1, color: '#c2410c', unit: '°' },
   arafred: { t1: 'La temperatura', short: 'Temperatura', icon: 'temp', key: 't', dir: -1, color: '#0369a1', unit: '°' },
+  // Variació de temperatura en 24 hores: de més pujada a més baixada o al revés
+  puja: { t1: 'La temperatura', short: 'Temperatura', icon: 'temp', key: 'dt', dir: 1, color: '#b91c1c', unit: '°' },
+  baixa: { t1: 'La temperatura', short: 'Temperatura', icon: 'temp', key: 'dt', dir: -1, color: '#1d4ed8', unit: '°' },
 };
 // Variables de temperatura (xifra en graus i barres que comencen més avall de zero) i les que es dibuixen amb punts
 // sobre una escala (de més fred a més calor: una barra més llarga per a la temperatura més baixa confon)
-const isTemp = (v) => v === 'max' || v === 'min' || v === 'ara' || v === 'arafred';
-const isDots = (v) => v === 'min' || v === 'arafred';
+const isVar = (v) => v === 'puja' || v === 'baixa';
+const isTemp = (v) => v === 'max' || v === 'min' || v === 'ara' || v === 'arafred' || isVar(v);
+const isDots = (v) => v === 'min' || v === 'arafred' || isVar(v);
+// Graus d'una fila o de l'eix: la variació, amb signe
+const deg = (variable, v, dec = 1) => `${(isVar(variable) ? signed : num)(v, dec)}°`;
 
 export function rankRows(rows, v) {
   const cfg = RANK_VARS[v];
@@ -498,8 +504,8 @@ export function rankRows(rows, v) {
 
 // Colors del rànquing: la mateixa escala que els mapes (src/lib/escales.js), perquè el color digui la magnitud
 // (pluja per classes del Meteocat, temperatura cada 5 °C, ratxes). La xifra, del mateix to però prou fosc per llegir-se.
-const SCALE_OF = { max: 'tmax', min: 'tmin', pluja: 'rain', ratxa: 'gust', ara: 't', arafred: 't' };
-const UNIT_OF = { max: '°C', min: '°C', pluja: 'mm', ratxa: 'km/h', ara: '°C', arafred: '°C' };
+const SCALE_OF = { max: 'tmax', min: 'tmin', pluja: 'rain', ratxa: 'gust', ara: 't', arafred: 't', puja: 'dt', baixa: 'dt' };
+const UNIT_OF = { max: '°C', min: '°C', pluja: 'mm', ratxa: 'km/h', ara: '°C', arafred: '°C', puja: '°C', baixa: '°C' };
 const DRY = '#c9d5e3';
 const barColor = (variable, v) => (variable === 'pluja' && v < 0.1 ? DRY : fieldColor(SCALE_OF[variable], v));
 const valueColor = (variable, v) => (variable === 'pluja' && v < 0.1 ? L.rank : readableOn(fieldColor(SCALE_OF[variable], v)));
@@ -519,7 +525,7 @@ function drawScale(ctx, variable, x0, x1, y, { sw = 22, fs = 17, cs = 16, gap = 
   spaced(ctx, `ESCALA DE COLORS DEL MAPA (${UNIT_OF[variable]})`, x0, y + cs / 2, cs * 0.11);
   const top = y + cs + 8;
   font(ctx, 'mono', fs);
-  const label = (v) => (Number.isInteger(v) ? num(v, 0) : num(v, 1));
+  const label = (v) => (isVar(variable) ? signed : num)(v, Number.isInteger(v) ? 0 : 1);
   const widest = Math.max(...stops.map(([v]) => ctx.measureText(label(v)).width));
   const every = widest + 6 > w + gap ? 2 : 1;
   stops.forEach(([v, r, g, b], i) => {
@@ -545,7 +551,7 @@ const CAT_CREDIT = 'DADES: SERVEI METEOROLÒGIC DE CATALUNYA I XARXA METEOCADÍ'
 // "Catalunya · dissabte 3 d'octubre" (i, de les darreres 24 hores, fins a quina hora)
 function rankEyebrow(d) {
   // Diversos dies: "Període de 7 dies" (i l'hora, si arriba fins avui)
-  const day = d.kind === 'range' ? `Període de ${d.days} dies${d.time ? ` · fins avui a les ${d.time}` : ''}` : `${dayName(d.date)} ${dayMonth(d.date)}`;
+  const day = d.kind === 'range' ? `Període de ${d.days} dies${d.time ? ` · fins avui a les ${d.time}` : ''}` : `${dayName(d.date)} ${dayMonth(d.date)}${isVar(d.variable) && d.time ? ` · ${d.time} h` : ''}`;
   if (d.net !== 'cat') return day;
   return `Catalunya · ${day}${d.kind === '24h' && d.time ? ` · fins a les ${d.time}` : ''}`;
 
@@ -646,6 +652,12 @@ function catSentence(rows, v) {
     return `Ara mateix, la temperatura més baixa és de ${num(first.v)} °C ${high(first)} i la més alta, de ${num(last.v)} °C ${where(last)}.`
       + (frost >= 2 ? ` ${frost} estacions estan per sota de 0 °C.` : '');
   }
+  if (isVar(v)) {
+    const up = v === 'puja' ? first : last, down = v === 'puja' ? last : first;
+    const part = (r, txt) => `${txt} ${num(Math.abs(r.v))} °C ${where(r)}`;
+    const s = [up.v > 0 ? part(up, 'ha pujat fins a') : '', down.v < 0 ? part(down, 'ha baixat fins a') : ''].filter(Boolean);
+    return s.length ? `En 24 hores, la temperatura ${(v === 'puja' ? s : s.reverse()).join(' i ')}.` : 'La temperatura és la mateixa que fa 24 hores.';
+  }
   if (v === 'pluja') {
     const wet = count((r) => r.v > 0);
     if (!wet) return 'Cap estació del Meteocat va recollir pluja.';
@@ -663,6 +675,12 @@ export function rankSentence(rows, v, net = 'mc') {
   if (!list.length) return '';
   const first = list[0];
   const last = list[list.length - 1];
+  if (isVar(v)) {
+    const warmer = list.filter((r) => r.v > 0).length, colder = list.filter((r) => r.v < 0).length;
+    const top = [...list].sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0];
+    const n = Math.max(warmer, colder);
+    return `Fa més ${colder > warmer ? 'fred' : 'calor'} que fa 24 hores a ${n} de ${list.length} estacions. El canvi més gran, ${signed(top.v)} °C a ${top.name}.`;
+  }
   if (v === 'ara' || v === 'arafred') {
     // La més freda i la més calenta, sigui quin sigui l'ordre de la llista
     const cold = v === 'ara' ? last : first, warm = v === 'ara' ? first : last;
@@ -773,7 +791,7 @@ export function netFooter(ctx, { x0, credits, foot, colR, W: ww, H: hh, credit, 
 }
 
 // "fins a les 10:06" al peu de la llista neta, quan el període arriba a ara (no a la temperatura d'ara, que ja ho diu)
-const upTo = (d) => (d.time && ['avui', 'range', '24h'].includes(d.kind) && d.variable !== 'ara' && d.variable !== 'arafred' ? `fins a les ${d.time}` : '');
+const upTo = (d) => (d.time && ['avui', 'range', '24h'].includes(d.kind) && d.variable !== 'ara' && d.variable !== 'arafred' && !isVar(d.variable) ? `fins a les ${d.time}` : '');
 const CAT_CREDIT_NET = 'Dades: Servei Meteorològic de Catalunya (XEMA), dades obertes de la Generalitat, i xarxa Meteocadí.';
 
 // d: { date, when: "d'ahir" | "d'avui" | "del 25 de setembre", variable, rows, sentence, net, kind, time, fmt: 'story' | 'post' }
@@ -836,7 +854,7 @@ export function drawRanking(ctx, d) {
     font(ctx, 'mono', 20);
     for (let t = Math.ceil(s0 / step) * step; t <= s1; t += step) {
       ctx.fillStyle = t === 0 ? '#1d4ed8' : L.mut;
-      ctx.fillText(`${num(t, 0)}°`, sc.x(t), y + F.axis / 2 + 2);
+      ctx.fillText(deg(d.variable, t, 0), sc.x(t), y + F.axis / 2 + 2);
     }
     ctx.textAlign = 'left';
     y += F.axis;
@@ -896,7 +914,7 @@ export function drawRanking(ctx, d) {
       ctx.stroke();
       font(ctx, 'mono', big, 500);
       ctx.fillStyle = valueColor(d.variable, r.v);
-      ctx.fillText(`${num(r.v)}°`, 848, cy + 1);
+      ctx.fillText(deg(d.variable, r.v), 848, cy + 1);
       y += RH;
       hline(ctx, X0, X1, y, L.line);
       return;
@@ -1012,7 +1030,7 @@ export function drawRankingWide(ctx, d) {
     font(ctx, 'mono', 17);
     for (let t = Math.ceil(a / step) * step; t <= b; t += step) {
       ctx.fillStyle = t === 0 ? '#1d4ed8' : L.mut;
-      ctx.fillText(`${num(t, 0)}°`, sc.x(t), y + 12);
+      ctx.fillText(deg(d.variable, t, 0), sc.x(t), y + 12);
     }
     ctx.textAlign = 'left';
     y += 30;
@@ -1064,7 +1082,7 @@ export function drawRankingWide(ctx, d) {
       ctx.stroke();
       font(ctx, 'mono', big, 500);
       ctx.fillStyle = valueColor(d.variable, r.v);
-      ctx.fillText(`${num(r.v)}°`, sc.x1 + 36, cy + 1);
+      ctx.fillText(deg(d.variable, r.v), sc.x1 + 36, cy + 1);
     } else {
       const len = hi - lo > 0 ? Math.max(0, ((r.v - lo) / (hi - lo)) * BAR) : 0;
       if (len > 0) {

@@ -23,7 +23,7 @@ export const json = (body) => new Response(JSON.stringify(body), { headers: { 'C
 
 // Hora a hora del darrer dia arxivat (dades/AAAA/hores/), per a les "Darreres 24 h" de les nostres estacions al mapa de
 // Catalunya: les hores d'ahir que entren a la finestra, més el que porten d'avui (/api/ara). Per estació i hora:
-// th màxima, tl mínima, g ratxa, r pluja (mm en aquella hora). Si el control de qualitat de l'arxiu va descartar una
+// ta mitjana, th màxima, tl mínima, g ratxa, r pluja (mm en aquella hora). Si el control de qualitat de l'arxiu va descartar una
 // variable aquell dia (o el dia és probablement incomplet), no s'hi posa.
 export function lastHours() {
   const root = path.resolve(process.env.DADES_DIR || 'dades');
@@ -48,6 +48,7 @@ export function lastHours() {
     const susp = day.susp.includes(id);
     s[id] = {
       h: v.h,
+      ta: !susp && dv[0] != null && dv[1] != null && ok('tempAvg') ? v.tempAvg.map(r1) : null,
       th: !susp && dv[0] != null && ok('tempHigh') ? v.tempHigh.map(r1) : null,
       tl: !susp && dv[1] != null && ok('tempLow') ? v.tempLow.map(r1) : null,
       g: dv[2] != null && ok('windgustHigh') ? v.windgustHigh.map(r1) : null,
