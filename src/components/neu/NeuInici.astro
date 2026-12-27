@@ -1,9 +1,11 @@
 ---
-// Meteocadí Neu, portada: el parte del dia, on anar (mapa i rànquing per la nota de cada estació) i el perill d'allaus.
+// Meteocadí Neu, portada: el parte del dia, tres respostes (on anar, on nevarà més i el millor dia), el tauler de totes
+// les estacions per 7 dies, el mapa i el perill d'allaus. El tauler (visual.js) substitueix des del 27/12/2026 la
+// llista de cinc, les targetes i el rànquing: el mateix en una sola taula de colors.
 // Al build es pinta amb la previsió d'aquell moment (si Open-Meteo respon); al navegador es torna a pintar amb
 // /api/neu, /api/neu/mesurada i /api/transit?neu (memòria cau de la CDN: una crida a Open-Meteo per hora per a tothom).
-// En temporada (o amb ?temporada), la nota de 0 a 10 (src/lib/neu/nota.js) ordena el rànquing, pinta el mapa i tria
-// el millor dia; fora de temporada, la llista va per la neu prevista i el mapa ensenya la neu.
+// En temporada (o amb ?temporada), la nota de 0 a 10 (src/lib/neu/nota.js) pinta i ordena el tauler, pinta el mapa i tria
+// el millor dia; fora de temporada, el tauler i el mapa ensenyen la neu prevista.
 // La temporada comença quan obre la primera estació (src/lib/neu/temporada.js). Una estació que encara no ha obert no
 // té nota, i un dia que no n'hi ha cap d'oberta es pinta com fora de temporada. Mentre en queden per obrir, a dalt hi
 // ha la frase de quan obre la primera i, sota, la targeta "Quan obren".
@@ -13,9 +15,11 @@ import NeuLayout from '../../layouts/NeuLayout.astro';
 import { NEU, lleugera, ALLAUS } from '../../lib/neu/estacions.js';
 import { previsioBuild } from '../../lib/neu/build.js';
 import { neuFor } from '../../lib/neu/neu.js';
+import { visualFor } from '../../lib/neu/visual.js';
+import { depthToday } from '../../lib/neu/nota.js';
+import '../../styles/neu-visual.css';
 import { textos } from '../../lib/neu/textos.js';
-import { isOpen, TEMPORADA } from '../../lib/neu/temporada.js';
-import { PATROCINI_NEU } from '../../lib/comercial.js';
+import { isOpen } from '../../lib/neu/temporada.js';
 import parteJson from '../../data/parte-neu.json';
 import { inSeason } from '../../lib/ski.js';
 import { todayMadrid } from '../../lib/format.js';
@@ -24,7 +28,8 @@ interface Props { lang?: 'ca' | 'es' }
 const { lang = 'ca' } = Astro.props;
 const tx = textos(lang);
 const P = tx.pg;
-const { groupsOf, parte, parteSignat, topHTML, forecastCardsHTML, measuredCardHTML, listHTML, allNotes, dayLabel, todayIdx, scaleHTML, icon, aLes, preText, openingsHTML } = neuFor(tx);
+const { groupsOf, parte, parteSignat, allNotes, todayIdx, scaleHTML, NOTA_LEGEND, icon, aLes, preText, openingsHTML } = neuFor(tx);
+const { resumHTML, taulerHTML } = visualFor(tx);
 
 const today = todayMadrid();
 const lite = NEU.map(lleugera);
@@ -46,17 +51,9 @@ const topSub = signat ? '' : pt?.sub || '';
 const notes = groups && seasonAll ? allNotes(groups, today) : null;
 const TYPE = 'alpi';
 
-// Els 7 dies dels botons (de la previsió o, sense previsió, a partir d'avui)
-const d0 = new Date(`${today}T12:00:00Z`).getTime();
-const days = groups
-  ? groups[0].top.days.slice(todayIdx(groups[0].top.days, today)).slice(0, 7).map((d) => d.date)
-  : [0, 1, 2, 3, 4, 5, 6].map((k) => new Date(d0 + k * 864e5).toISOString().slice(0, 10));
-
-const of = (type) => lite.filter((r) => type === 'totes' || r.type === type);
-const count = (type) => ({ totes: of(type).length, cat: of(type).filter((r) => r.country === 'cat').length, and: of(type).filter((r) => r.country === 'and').length });
-const cnt = count(seasonAll ? TYPE : 'totes');
-const topInit = groups ? topHTML(groups, { today, k: 0, season, notes, type: seasonAll ? TYPE : 'totes' }) : '';
-const listInit = groups ? listHTML(groups, { today, stations: null, season, notes, type: seasonAll ? TYPE : 'totes' }).replace(/<ol class="nv-list( nv-rank)?">/, (m, r) => `<ol class="nv-list${r ?? ''}${cnt.totes > 8 ? ' is-short' : ''}">`) : '';
+const depths = Object.fromEntries((groups ?? []).map((g) => [g.resort.slug, depthToday(g, todayIdx(g.top.days, today), [])]));
+const mode = season && notes ? 'nota' : 'neu';
+const type = seasonAll ? TYPE : 'totes';
 
 const BULLETINS = [
   { k: P.bulletins.cat, ...ALLAUS.cat },
@@ -81,33 +78,44 @@ const BULLETINS = [
     <p class="nv-sign" data-nv-sign hidden={!signat?.signa}>{signat?.signa}</p>
     <p class="nv-lead" data-nv-sub hidden={!topSub}>{topSub}</p>
     <p class="nv-pre" data-nv-pre hidden={!pre}><a href="#obertures">{pre}</a></p>
-    <div class="nv-ctl" data-nv-ctl>
-      <div class="nv-chips" role="group" aria-label={P.ariaDia} data-nv-days>
-        {days.map((d, k) => <button type="button" class="nv-chip" data-k={k} aria-pressed={k === 0 ? 'true' : 'false'}>{dayLabel(d, k)}</button>)}
-      </div>
-      <div class="nv-seg nv-seg--auto" role="group" aria-label={P.ariaTipus} data-nv-type hidden={!seasonAll}>
-        <button type="button" data-type="alpi" aria-pressed="true">{P.alpi}</button>
-        <button type="button" data-type="fons" aria-pressed="false">{P.fons}</button>
-      </div>
-    </div>
-    <div class="nv-t5" data-nv-top5>
-      <div data-nv-top5l set:html={topInit || `<p class="nv-t5__none">${P.loading}</p>`} />
-      <a class="nv-t5__all" href="#estacions" data-nv-top5all hidden={!listInit.startsWith('<ol')}>{P.veureTotes}</a>
-    </div>
+    <div class="nvv nv-resum" data-nv-resum set:html={resumHTML(groups, { today, notes: season ? notes : null, type })} />
     <p class="nv-upd" data-nv-date>{fc?.updated ? P.updated(aLes(fc.updated)) : ''}</p>
   </div>
 
   <section class="nv-sec nv-anchor" id="obertures" data-nv-obsec hidden={!obInit}>
     <div class="nv-in">
-      <p class="nv-eyebrow">{P.temporada(TEMPORADA)}</p>
       <h2 class="nv-h2">{P.obTitle}</h2>
       <div data-nv-ob set:html={obInit} />
     </div>
   </section>
 
+  <section class="nv-sec nv-anchor" id="estacions">
+    <div class="nv-in">
+      <h2 class="nv-h2">{tx.vs.tauler}</h2>
+      <div class="nv-card nvv nv-tauler">
+        <div class="nv-tauler__c" data-nv-ctl hidden={!seasonAll}>
+          <div class="nv-seg nv-seg--auto nv-seg--sm" role="group" aria-label={tx.vs.ariaT} data-nv-mode>
+            <button type="button" data-mode="nota" aria-pressed={mode === 'nota' ? 'true' : 'false'}>{tx.vs.tNota}</button>
+            <button type="button" data-mode="neu" aria-pressed={mode === 'neu' ? 'true' : 'false'}>{tx.vs.tNeu}</button>
+          </div>
+          <div class="nv-seg nv-seg--auto nv-seg--sm" role="group" aria-label={P.ariaTipus} data-nv-type>
+            <button type="button" data-type="alpi" aria-pressed="true">{P.alpi}</button>
+            <button type="button" data-type="fons" aria-pressed="false">{P.fons}</button>
+          </div>
+        </div>
+        <div data-nv-tauler set:html={groups ? taulerHTML(groups, { today, mode, type, notes, depths }) : `<p class="nvv-none">${P.loading}</p>`} />
+        <div data-nv-tlg set:html={mode === 'nota' ? NOTA_LEGEND : scaleHTML('snow')} />
+        <p class="nvv-peu" data-nv-tpeu>{mode === 'nota' ? tx.vs.peuNota : tx.vs.peuNeu}</p>
+      </div>
+      <details class="nv-card nv-how" data-nv-how hidden={!season}>
+        <summary>{P.howT}</summary>
+        <div class="nv-how__b" set:html={P.howHTML} />
+      </details>
+    </div>
+  </section>
+
   <section class="nv-sec nv-anchor" id="mapa">
     <div class="nv-in">
-      <p class="nv-eyebrow" data-nv-mapeb>{season ? P.mapEbSea : P.mapEb}</p>
       <h2 class="nv-h2" data-nv-maptitle>{season ? P.onAnar(tx.avui) : P.onNevara}</h2>
       <div class="nv-card nv-map__wrap">
         <div class="nv-mapbar">
@@ -130,20 +138,8 @@ const BULLETINS = [
     </div>
   </section>
 
-  <section class="nv-sec" id="targetes">
-    <div class="nv-in">
-      <div class="nv-cardsec">
-        <div class="nv-cards">
-          <div class="nv-cards__g" data-nv-fcards set:html={forecastCardsHTML(groups, { today, season: seasonAll, notes, type: TYPE })} />
-          <div class="nv-cards__g" data-nv-mcard set:html={measuredCardHTML(undefined)} />
-        </div>
-      </div>
-    </div>
-  </section>
-
   <section class="nv-sec nv-anchor" id="allaus">
     <div class="nv-in">
-      <p class="nv-eyebrow">{P.foraPistes}</p>
       <h2 class="nv-h2">{P.allausT}</h2>
       <p class="nv-intro">{P.allausIntro}</p>
       <ul class="nv-card nv-links">
@@ -158,46 +154,21 @@ const BULLETINS = [
       </ul>
     </div>
   </section>
-  <section class="nv-sec nv-anchor" id="estacions">
+  <section class="nv-sec">
     <div class="nv-in">
-      <p class="nv-eyebrow">{P.estacions}</p>
-      <h2 class="nv-h2" data-nv-listtitle>{season ? P.rank(tx.avui, false) : P.neuCada}</h2>
-      <p class="nv-intro" data-nv-listintro>{season ? P.introRank : P.introNeu}</p>
-      <div class="nv-sel">
-        <label for="nv-zona">{P.zona}</label>
-        <select id="nv-zona" data-nv-zone>
-          <option value="totes">{P.optTotes(cnt.totes)}</option>
-          <option value="cat">{P.optCat(cnt.cat)}</option>
-          <option value="and">{P.optAnd(cnt.and)}</option>
-        </select>
-      </div>
-      <div data-nv-list set:html={listInit || `<p class="nv-load">${P.loading}</p>`} />
-      <p class="nv-legend-s" data-nv-listlg hidden={season || !listInit.startsWith('<ol')}>
-        <span><i style="background:#A3B1C2"></i>{P.legPast}</span>
-        <span><i style="background:#6FAEF5"></i>{P.legPrev}</span>
-      </p>
-      <button type="button" class="nv-more" data-nv-more hidden={!listInit.startsWith('<ol') || cnt.totes <= 8}><span data-nv-more-t>{P.veureN(cnt.totes)}</span><Fragment set:html={icon('next', 18)} /></button>
-      <details class="nv-card nv-how" data-nv-how hidden={!season}>
-        <summary>{P.howT}</summary>
-        <div class="nv-how__b" set:html={P.howHTML} />
-      </details>
-      <div class="nv-xtra">
-        <a class="nv-card nv-xcard" href={P.kidsHref}>
-          <span><b>{P.kidsT}</b><small>{P.kidsS}</small></span>
-          <Fragment set:html={icon('next', 18)} />
-        </a>
-        {!PATROCINI_NEU.actiu && (
-          <p class="nv-spnote">{P.spQ} <a href="/colabora#neu">{P.spLink}</a></p>
-        )}
-      </div>
+      <a class="nv-card nv-xcard" href={P.kidsHref}>
+        <span><b>{P.kidsT}</b><small>{P.kidsS}</small></span>
+        <Fragment set:html={icon('next', 18)} />
+      </a>
     </div>
   </section>
-
 </NeuLayout>
 
 <script>
   import { aromeLinks } from '../../scripts/arome-link.js';
   import { neuFor } from '../../lib/neu/neu.js';
+  import { visualFor } from '../../lib/neu/visual.js';
+  import { depthToday, sensorsFor } from '../../lib/neu/nota.js';
   import { textos } from '../../lib/neu/textos.js';
   import { isOpen } from '../../lib/neu/temporada.js';
   import { inSeason } from '../../lib/ski.js';
@@ -207,7 +178,9 @@ const BULLETINS = [
   const tx = textos(document.documentElement.lang);
   const P = tx.pg;
   const dayName = tx.dayName;
-  const { groupsOf, parte, parteSignat, topHTML, forecastCardsHTML, measuredCardHTML, listHTML, allNotes, notaItems, resortFilter, mapItems, sensorItems, usefulSensors, pinHTML, scaleHTML, NOTA_LEGEND, todayIdx, dayLabel, dayWord, aLes, preText, openingsHTML } = neuFor(tx);
+  const { groupsOf, parte, parteSignat, allNotes, notaItems, resortFilter, mapItems, sensorItems, usefulSensors, pinHTML, scaleHTML, NOTA_LEGEND, todayIdx, dayWord, aLes, preText, openingsHTML } = neuFor(tx);
+
+  const { resumHTML, taulerHTML } = visualFor(tx);
 
   const root = document.querySelector<HTMLElement>('[data-neu]')!;
   // built: la pàgina ja porta la previsió del build (si ara no arriba, es queda la del build)
@@ -221,7 +194,6 @@ const BULLETINS = [
   const dateK = (k: number) => new Date(new Date(`${today}T12:00:00Z`).getTime() + k * 864e5).toISOString().slice(0, 10);
   const season = () => inSeason(today) || inSeason(dateK(6)) || forced;
   const seaK = () => season() && resorts.some((r: any) => isOpen(r, dateK(S.k)));
-  const esc = (s: string) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s);
   const hourNow = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
 
@@ -231,7 +203,8 @@ const BULLETINS = [
   let tr: any[] | null = null;
   let fcFailed = false;
   // Dia triat: avui o, a partir de les 3 de la tarda, demà (avui ja no s'hi arriba a temps)
-  const S = { k: hourNow() >= 15 ? 1 : 0, zone: 'totes', type: 'alpi', per: 3, layer: 'previsio', all: false };
+  const START = hourNow() >= 15 ? 1 : 0;
+  const S = { k: START, type: 'alpi', mode: 'nota', per: 3, layer: 'previsio' };
   if (seaK()) S.layer = 'nota';
 
   const groups = () => groupsOf(resorts, fc);
@@ -242,7 +215,6 @@ const BULLETINS = [
 
   function paintHero() {
     const g = groups();
-    if (st !== undefined) $('[data-nv-mcard]')!.innerHTML = measuredCardHTML(st);
     // Frase de dalt: el parte signat (4 dies o menys) o l'automàtic
     const sg = parteSignat(parteData, today);
     if (sg) {
@@ -267,62 +239,31 @@ const BULLETINS = [
     const ob = openingsHTML(resorts, today);
     $('[data-nv-obsec]')!.hidden = !ob;
     $('[data-nv-ob]')!.innerHTML = ob;
-    if (g || fcFailed) $('[data-nv-fcards]')!.innerHTML = forecastCardsHTML(g, { today, season: season(), wait: !fcFailed, notes, type: S.type });
-    paintTop(g);
+    if (g) $('[data-nv-resum]')!.innerHTML = resumHTML(g, { today, k: Math.min(START, 1), notes: seaK() ? notes : null, type: type() });
   }
 
-  // Les cinc millors estacions del dia triat (primera pantalla)
-  function paintTop(g: any) {
-    const box = $('[data-nv-top5l]')!;
-    if (!g) {
-      if (!built) box.innerHTML = fcFailed ? `<p class="nv-t5__none">${P.fcFail}</p>` : `<p class="nv-t5__none">${P.loading}</p>`;
-      return;
-    }
-    box.innerHTML = topHTML(g, { today, k: S.k, season: seaK(), notes, stations: st ?? null, type: type() });
-    $('[data-nv-top5all]')!.hidden = !!box.querySelector('.nv-t5__none');
-  }
-
-  // Botons del dia i del tipus d'esquí (només en temporada)
+  // Botons del tipus d'esquí i de què ensenya el tauler (només en temporada)
   function paintControls() {
-    const sea = season();
-    $('[data-nv-type]')!.hidden = !sea;
-    const ds = days();
-    if (S.k >= ds.length && ds.length) S.k = 0;
-    if (ds.length) $('[data-nv-days]')!.innerHTML = ds.map((d: any, k: number) => `<button type="button" class="nv-chip" data-k="${k}" aria-pressed="${k === S.k}">${dayLabel(d.date, k)}</button>`).join('');
-    else $('[data-nv-days]')!.querySelectorAll<HTMLButtonElement>('[data-k]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.k) === S.k)));
-    $('[data-nv-type]')!.querySelectorAll<HTMLButtonElement>('[data-type]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === S.type)));
-    // Recompte de la zona segons el tipus
-    const of = resorts.filter((r: any) => type() === 'totes' || r.type === type());
-    const n = { totes: of.length, cat: of.filter((r: any) => r.country === 'cat').length, and: of.filter((r: any) => r.country === 'and').length };
-    const sel = $<HTMLSelectElement>('[data-nv-zone]')!;
-    sel.options[0].text = P.optTotes(n.totes);
-    sel.options[1].text = P.optCat(n.cat);
-    sel.options[2].text = P.optAnd(n.and);
+    $('[data-nv-ctl]')!.hidden = !season();
+    if (S.k >= days().length && days().length) S.k = 0;
+    document.querySelectorAll<HTMLButtonElement>('[data-nv-type] [data-type]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === S.type)));
+    document.querySelectorAll<HTMLButtonElement>('[data-nv-mode] [data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode())));
   }
 
-  function paintList() {
+  // El tauler: totes les estacions, dia a dia
+  const mode = () => (season() && (notes || !fc) ? S.mode : 'neu');
+  function paintTauler() {
     const g = groups();
-    const box = $('[data-nv-list]')!;
-    const more = $<HTMLButtonElement>('[data-nv-more]')!;
-    const sea = seaK();
-    const w = wordK(S.k);
-    $('[data-nv-listtitle]')!.textContent = sea ? P.rank(w, S.type === 'fons') : P.neuCada;
-    $('[data-nv-listintro]')!.textContent = sea ? P.introRank : P.introNeu;
-    $('[data-nv-how]')!.hidden = !sea;
+    const box = $('[data-nv-tauler]')!;
+    $('[data-nv-how]')!.hidden = !season();
     if (!g) {
-      if (built) return;
-      if (fcFailed) box.innerHTML = `<p class="nv-load">${P.fcFail}</p>`;
-      more.hidden = true;
+      if (!built && fcFailed) box.innerHTML = `<p class="nvv-none">${P.fcFail}</p>`;
       return;
     }
-    box.innerHTML = listHTML(g, { today, k: sea ? S.k : 0, zone: S.zone, type: type(), stations: st ?? null, season: sea, notes });
-    $('[data-nv-listlg]')!.hidden = sea || !!box.querySelector('.nv-nosnow');
-    // Les 6 primeres; la resta, amb el botó (si n'hi ha més de 8)
-    const n = box.querySelectorAll('.nv-list > li').length;
-    const short = !S.all && n > 8;
-    box.querySelector('.nv-list')?.classList.toggle('is-short', short);
-    more.hidden = !short;
-    $('[data-nv-more-t]')!.textContent = P.veureN(n);
+    const depths = Object.fromEntries(g.map((x: any) => [x.resort.slug, depthToday(x, todayIdx(x.top.days, today), sensorsFor(x.resort, st ?? null))]));
+    box.innerHTML = taulerHTML(g, { today, mode: mode(), k: S.k, type: type(), notes, depths });
+    $('[data-nv-tlg]')!.innerHTML = mode() === 'nota' ? NOTA_LEGEND : scaleHTML('snow');
+    $('[data-nv-tpeu]')!.textContent = mode() === 'nota' ? tx.vs.peuNota : tx.vs.peuNeu;
   }
 
   // ---------------------------------------------------------------- mapa (Leaflet, es carrega quan s'hi arriba)
@@ -408,7 +349,6 @@ const BULLETINS = [
     if (!sea && S.layer === 'nota') S.layer = 'previsio';
     const depth = S.layer === 'gruix';
     const nota = S.layer === 'nota';
-    $('[data-nv-mapeb]')!.textContent = sea ? P.mapEbSea : P.mapEb;
     $('[data-nv-maptitle]')!.textContent = nota ? P.onAnar(wordK(S.k)) : depth ? P.quanta : P.onNevara;
     const layers = $('[data-nv-layers]')!;
     layers.querySelector<HTMLElement>('[data-layer="nota"]')!.hidden = !sea;
@@ -483,27 +423,24 @@ const BULLETINS = [
     }
     const per = t.closest<HTMLElement>('[data-per]');
     if (per) { S.per = Number(per.dataset.per); paintMap(); return; }
-    const day = t.closest<HTMLElement>('[data-nv-days] [data-k]');
+    const day = t.closest<HTMLElement>('[data-nv-tauler] [data-k]');
     if (day) {
       // En passar d'un dia sense cap estació oberta a un que en té, el mapa torna a la nota
       const was = seaK();
       S.k = Number(day.dataset.k);
       if (!was && seaK()) S.layer = 'nota';
-      paintControls(); paintTop(groups()); paintList(); paintMap();
+      paintTauler(); paintMap(); keepSeason();
+      $(`[data-nv-tauler] [data-k="${S.k}"]`)?.focus({ preventScroll: true });
       return;
     }
     const ty = t.closest<HTMLElement>('[data-nv-type] [data-type]');
-    if (ty) { S.type = ty.dataset.type!; S.all = false; paintControls(); paintHero(); paintList(); paintMap(); return; }
-    if (t.closest('[data-nv-more]')) { S.all = true; paintList(); }
+    if (ty) { S.type = ty.dataset.type!; paintControls(); paintHero(); paintTauler(); paintMap(); return; }
+    const mo = t.closest<HTMLElement>('[data-nv-mode] [data-mode]');
+    if (mo) { S.mode = mo.dataset.mode!; paintControls(); paintTauler(); keepSeason(); }
   });
-  $<HTMLSelectElement>('[data-nv-zone]')!.addEventListener('change', (e) => {
-    S.zone = (e.target as HTMLSelectElement).value;
-    paintList();
-  });
-
   // Menú: la secció que es veu queda marcada (Avui a dalt de tot)
   const navLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.nv-tab a, .nv-top__nav a'));
-  const secs = ['mapa', 'estacions', 'allaus'].map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
+  const secs = ['estacions', 'mapa', 'allaus'].map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
   let raf = 0;
   addEventListener('scroll', () => {
     if (raf) return;
@@ -532,7 +469,7 @@ const BULLETINS = [
     notes = g && season() ? allNotes(g, today, { stations: st ?? null, transit: tr }) : null;
     paintControls();
     paintHero();
-    paintList();
+    paintTauler();
     paintMap();
     keepSeason();
   }

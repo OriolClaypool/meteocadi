@@ -21,13 +21,14 @@
 import { CA } from './textos.js';
 
 export const TEMPORADA = '2026-27';
-export const REVISAT = '2026-11-27';
+export const REVISAT = '2026-12-27';
 // El dia que obre la majoria (pont de la Puríssima): les estacions sense data hi compten com a obertes
 export const PER_DEFECTE = '2026-12-04';
+// Revisat el 27/12/2026 amb el recull de Lugares de Nieve del 24/12: totes les d'alpí obertes menys Tavascan
 const FGC = 'Ferrocarrils de la Generalitat (Pirineu365)';
 const GVR = 'Grandvalira Resorts';
 export const OBERTURES = {
-  'baqueira-beret': { obre: null, nota: "Obertura prevista el 28 de novembre ajornada per falta de neu; pendent de nova data.", nota_es: 'Apertura prevista el 28 de noviembre aplazada por falta de nieve; pendiente de nueva fecha.', font: 'Baqueira Beret' },
+  'baqueira-beret': { obre: null },
   'la-molina': { obre: '2026-12-04', font: FGC },
   'vall-de-nuria': { obre: '2026-12-04', font: FGC },
   vallter: { obre: '2026-12-04', font: FGC },
@@ -37,12 +38,20 @@ export const OBERTURES = {
   grandvalira: { obre: '2026-12-04', font: GVR },
   'pal-arinsal': { obre: '2026-12-04', font: GVR },
   'ordino-arcalis': { obre: '2026-12-04', font: GVR },
-  masella: { obre: null, nota: 'Obrirà el primer dia que la neu ho permeti.', nota_es: 'Abrirá el primer día que la nieve lo permita.' },
+  masella: { obre: null },
   'port-del-comte': { obre: null },
   tavascan: { obre: null, incert: true, nota: "L'obertura de l'esquí alpí aquesta temporada no està confirmada.", nota_es: 'La apertura del esquí alpino esta temporada no está confirmada.' },
 };
 // Les estacions de nòrdic (i qualsevol que no surti a la llista): sense data, obren quan hi ha prou neu
 const SENSE = { obre: null };
+
+// Estacions d'alpí obertes amb pistes de neu artificial (parts del 24/12/2026: la Molina, 19 km i 40 cm, amb gairebé res
+// als sensors). Fins al 31 de març, la nota hi compta com a mínim GRUIX_ART cm: els sensors i el model només veuen la
+// neu natural i, sense això, una estació oberta sortia amb un 0. Amb només neu artificial no passa de "Regular".
+export const GRUIX_ART = 25;
+const ART = new Set(['baqueira-beret', 'la-molina', 'masella', 'boi-taull', 'port-aine', 'port-del-comte', 'espot-esqui', 'vall-de-nuria', 'vallter', 'grandvalira', 'pal-arinsal', 'ordino-arcalis']);
+const ART_FINS = '2027-03-31';
+export const teArtificial = (slug, iso) => ART.has(slug) && iso >= PER_DEFECTE && iso <= ART_FINS;
 
 // El dia que obre la primera estació amb data (per a inSeason de ski.js): 'AAAA-MM-DD'
 export const PRIMERA = Object.values(OBERTURES).map((o) => o.obre).filter(Boolean).sort()[0] ?? null;

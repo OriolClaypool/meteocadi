@@ -1,0 +1,90 @@
+---
+// "El temps a <estació d'esquí>": les tres respostes (neu a terra, si nevarà i quin dia) i la setmana en un gràfic, a
+// la primera pantalla. És la pàgina que porta més visites de Google (27/12/2026). Mateixes peces i dades que la fitxa
+// de Meteocadí Neu: es pinta al build i es refà al navegador amb /api/neu i /api/neu/mesurada.
+import { NEU_PLACE, NEU_BY_SLUG, lleugera } from '../lib/neu/estacions.js';
+import { previsioBuild } from '../lib/neu/build.js';
+import { neuFor } from '../lib/neu/neu.js';
+import { visualFor } from '../lib/neu/visual.js';
+import { notaFor, depthToday } from '../lib/neu/nota.js';
+import { isOpen } from '../lib/neu/temporada.js';
+import { textos } from '../lib/neu/textos.js';
+import { inSeason } from '../lib/ski.js';
+import { todayMadrid } from '../lib/format.js';
+import '../styles/neu-visual.css';
+
+interface Props { slug: string; a: string; lang?: 'ca' | 'es' }
+const { slug, a, lang = 'ca' } = Astro.props;
+const tx = textos(lang);
+const V = tx.vs;
+const { groupsOf, todayIdx, icon } = neuFor(tx);
+const { respostesHTML, setmanaHTML } = visualFor(tx);
+const r = NEU_PLACE[slug];
+const fitxa = !!NEU_BY_SLUG[slug]; // Rasos de Peguera no en té: ja no obre els remuntadors
+const lite = lleugera(r);
+const today = todayMadrid();
+const season = fitxa && inSeason(today) && isOpen(lite, today);
+const fc = await previsioBuild();
+const g = groupsOf([lite], fc)?.[0] ?? null;
+const notes = g && season ? notaFor(tx).notesOf(g, today) : null;
+const depth = g ? depthToday(g, todayIdx(g.top.days, today), []) : null;
+---
+<section class="sec pski" id="neu">
+  <div class="wrap nvv" data-pski={JSON.stringify({ resort: lite, fitxa })}>
+    <div data-pski-r set:html={respostesHTML(g, { today, depth, notes, season, millor: fitxa })} />
+    <div class="pski__card">
+      <h2>{V.per7(a)}</h2>
+      <div data-pski-w set:html={g ? setmanaHTML(g, { today, season, notes }) : `<p>${tx.pg.loading}</p>`} />
+    </div>
+    <div class="pski__go">
+      {fitxa && <a class="btn btn--blue" href={`${tx.base}${slug}`}>{V.fitxa}</a>}
+      {fitxa && <a class="btn btn--line" href={r.estat ?? r.web} rel="noopener">{r.estat ? tx.fx.estat : tx.fx.web}<Fragment set:html={icon('ext', 16)} /></a>}
+      {r.cams && <a class="btn btn--line" href={r.cams} rel="noopener">{tx.fx.webcams}<Fragment set:html={icon('ext', 16)} /></a>}
+      <a class="btn btn--line" href={tx.home}>{lang === 'es' ? 'Comparar estaciones' : 'Comparar estacions'}</a>
+    </div>
+  </div>
+</section>
+
+<style is:global>
+  .phead:has(+ .pski) { padding-bottom: 18px; }
+  .sec.pski { padding: 4px 0 48px; background: var(--pale); }
+  .pski__card { margin-top: 10px; padding: 16px 12px 14px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px #dce3ec; }
+  .pski__card h2 { margin: 0 4px 10px; font-size: 19px; font-weight: 800; }
+  .pski__go { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .pski__go .btn { height: 46px; padding: 0 16px; font-size: 15px; gap: 7px; }
+  .pski__go .btn--line { background: #fff; }
+  @media (min-width: 700px) { .pski__card { padding: 22px 22px 18px; } .pski__card h2 { font-size: 23px; } }
+</style>
+
+<script>
+  import { neuFor } from '../lib/neu/neu.js';
+  import { visualFor } from '../lib/neu/visual.js';
+  import { notaFor, depthToday, sensorsFor } from '../lib/neu/nota.js';
+  import { isOpen } from '../lib/neu/temporada.js';
+  import { textos } from '../lib/neu/textos.js';
+  import { inSeason } from '../lib/ski.js';
+  import { todayMadrid } from '../lib/format.js';
+
+  const box = document.querySelector<HTMLElement>('[data-pski]')!;
+  const tx = textos(document.documentElement.lang);
+  const N = neuFor(tx);
+  const { respostesHTML, setmanaHTML } = visualFor(tx);
+  const { resort, fitxa } = JSON.parse(box.dataset.pski || '{}');
+  const get = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  async function load() {
+    const [fc, me] = await Promise.all([get('/api/neu'), get('/api/neu/mesurada')]);
+    const g = N.groupsOf([resort], fc)?.[0];
+    const week = box.querySelector<HTMLElement>('[data-pski-w]')!;
+    // Sense previsió nova, es queda la del build
+    if (!g) { if (!week.querySelector('ol')) week.innerHTML = `<p>${tx.pg.fcFail}</p>`; return; }
+    const today = todayMadrid();
+    const season = fitxa && inSeason(today) && isOpen(resort, today);
+    const stations = me?.stations ?? null;
+    const notes = season ? notaFor(tx).notesOf(g, today, { stations }) : null;
+    const depth = depthToday(g, N.todayIdx(g.top.days, today), sensorsFor(resort, stations));
+    box.querySelector('[data-pski-r]')!.innerHTML = respostesHTML(g, { today, depth, notes, season, millor: fitxa });
+    week.innerHTML = setmanaHTML(g, { today, season, notes });
+  }
+  load();
+  setInterval(load, 30 * 60 * 1000);
+</script>

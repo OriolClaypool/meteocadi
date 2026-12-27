@@ -1,17 +1,20 @@
 ---
-// Meteocadí Neu, fitxa d'una estació: el perfil amb la isoterma i la cota de neu, les xifres d'ara, el dia triat,
-// la neu caiguda i la prevista, hora a hora, 7 dies, la neu mesurada a prop, allaus i enllaços oficials.
+// Meteocadí Neu, fitxa d'una estació. Des del 27/12/2026 s'entén d'un cop d'ull: a dalt, neu a terra, si nevarà i el
+// millor dia; després, la setmana en un sol gràfic (visual.js) i, del dia que es toca, el perquè i el perfil amb la
+// isoterma i la cota de neu. A sota, hora a hora, la neu mesurada a prop, les carreteres i els enllaços oficials.
 // Al build es pinta amb la previsió d'aquell moment; al navegador, amb /api/neu, /api/neu/<estació> (hora a hora)
 // i /api/neu/mesurada. Mai "no tenim estació": si no hi ha cap sensor a prop, la secció no surt.
-// En temporada, el dia triat porta la nota de 0 a 10 (src/lib/neu/nota.js) i les seves parts, i la tira i la taula
-// dels 7 dies, la nota de cada dia. Abans que l'estació obri (src/lib/neu/temporada.js) no hi ha nota: a dalt diu
-// quan obre i, si obre dins dels 7 dies, els dies d'abans surten com a "Tancada".
+// En temporada, cada dia porta la nota de 0 a 10 (src/lib/neu/nota.js).
+// Abans que l'estació obri (src/lib/neu/temporada.js) no hi ha nota: a dalt diu
+// quan obre i, si obre dins dels 7 dies, els dies d'abans surten amb un guió.
 // Des del 27/11/2026 és un component amb l'idioma (lang) i l'estació (slug): /neu/<estació> (català) i, amb els
 // mateixos textos de textos.js, el castellà. Les pàgines només el criden.
 import NeuLayout from '../../layouts/NeuLayout.astro';
 import { NEU_BY_SLUG, lleugera, allausOf, properes } from '../../lib/neu/estacions.js';
 import { previsioBuild } from '../../lib/neu/build.js';
 import { neuFor } from '../../lib/neu/neu.js';
+import { visualFor } from '../../lib/neu/visual.js';
+import '../../styles/neu-visual.css';
 import { notaFor, depthToday } from '../../lib/neu/nota.js';
 import { isOpen, temporadaFor } from '../../lib/neu/temporada.js';
 import { textos } from '../../lib/neu/textos.js';
@@ -23,10 +26,9 @@ interface Props { slug: string; lang?: 'ca' | 'es' }
 const { slug, lang = 'ca' } = Astro.props;
 const tx = textos(lang);
 const F = tx.fx;
-const {
-  groupsOf, todayIdx, snowSum, dayLines, profileSVG, factsHTML, verdictHTML, weekStripHTML, NOTA_LEGEND, LEVEL_LEGEND, trioHTML,
-  snowChartSVG, chartLegendHTML, snowTypeHTML, weekTableHTML, weekNote, pastSnow, icon, thousands,
-} = neuFor(tx);
+const { groupsOf, todayIdx, snowSum, dayLines, profileSVG, NOTA_LEGEND, icon, thousands } = neuFor(tx);
+const { respostesHTML, setmanaHTML, diaHTML } = visualFor(tx);
+const V = tx.vs;
 const { notesOf } = notaFor(tx);
 const { obreText } = temporadaFor(tx);
 
@@ -43,7 +45,6 @@ const i0 = g ? todayIdx(g.top.days, today) : 0;
 // Al build, la nota amb el gruix del model (el navegador la refà amb els sensors i el trànsit)
 const notes = g && season ? notesOf(g, today) : null;
 const depth = g ? depthToday(g, i0, []) : null;
-const ps = g ? pastSnow(g, null, today, 5) : null;
 const dl = g ? dayLines(g, i0) : { frz: null, line: null };
 // Fora de temporada i sense neu els darrers dies, la muntanya surt sense neu
 const cover = g && !season && snowSum(g.top.days, i0 - 5, 6) < 10 ? 'bare' : null;
@@ -82,46 +83,21 @@ const description = F.desc({ ...r, aEs: PLACES_ES[r.slug]?.a ?? null }, cotes);
   <div slot="hero" data-neu-fitxa={JSON.stringify({ resort: lite, today })}>
     <h1 class="nv-name">{r.name}</h1>
     <p class="nv-meta">{r.zone} · {kind} · {cotes} m</p>
-    <div class="nv-chiprow">
-      <a class="nv-dchip" href={r.estat ?? r.web} rel="noopener">{r.estat ? F.estat : F.web}<Fragment set:html={icon('ext', 14)} /></a>
-      {r.cams && <a class="nv-dchip" href={r.cams} rel="noopener">{F.webcams}<Fragment set:html={icon('ext', 14)} /></a>}
-    </div>
     <p class="nv-open" data-nv-open hidden={!obre}><b>{F.closed}</b> <span>{obre}</span></p>
-    <div class="nv-fhero">
-      <div data-nv-prof set:html={profileSVG(lite, { frz: dl.frz, line: dl.line, cover, snowing: (g?.top.days[i0]?.snow ?? 0) >= 1 })} />
-      <div class="nv-facts" data-nv-facts set:html={factsHTML(g, { today, depth })} />
-    </div>
+    <div class="nvv nv-resp" data-nv-resp set:html={respostesHTML(g, { today, depth, notes, season })} />
   </div>
 
   <div class="nv-in">
-    <div class="nv-card nv-verd">
-      <div data-nv-verd set:html={g ? verdictHTML(g, today, 0, season, notes) : `<p class="nv-load">${tx.pg.loading}</p>`} />
-      <div data-nv-strip set:html={g ? weekStripHTML(g, today, 0, season, notes) : ''} />
-      <div data-nv-lg hidden={!season} set:html={notes?.some((n) => n?.v != null) ? NOTA_LEGEND : LEVEL_LEGEND} />
+    <div class="nv-card nvv nv-set">
+      <h2 class="nv-set__t">{V.per7(r.a)}</h2>
+      <div data-nv-strip set:html={g ? setmanaHTML(g, { today, sel: 0, season, notes }) : `<p class="nv-load">${tx.pg.loading}</p>`} />
+      <div data-nv-lg hidden={!notes?.some((n) => n?.v != null)} set:html={NOTA_LEGEND} />
+    </div>
+    <div class="nv-card nvv nv-diac">
+      <div data-nv-dia aria-live="polite" set:html={g ? diaHTML(g, { today, k: 0, notes, season }) : ''} />
+      <div class="nv-diac__p" data-nv-prof set:html={profileSVG(lite, { frz: dl.frz, line: dl.line, cover, snowing: (g?.top.days[i0]?.snow ?? 0) >= 1 })} />
     </div>
   </div>
-
-  <nav class="nv-tabs" aria-label={F.ariaTabs} data-nv-tabs>
-    <a href="#neu" class="is-on">{F.tabs.neu}</a>
-    <a href="#hores">{F.tabs.hores}</a>
-    <a href="#dies">{F.tabs.dies}</a>
-    <a href="#mesurada" hidden>{F.tabs.mesurada}</a>
-    <a href="#allaus">{F.tabs.allaus}</a>
-    {r.roadsKm && <a href="#arribar">{F.tabs.arribar}</a>}
-    <a href="#enllacos">{F.tabs.enllacos}</a>
-  </nav>
-
-  <section class="nv-sec nv-anchor" id="neu">
-    <div class="nv-in">
-      <h2 class="nv-h2">{F.neuT}</h2>
-      <div data-nv-trio set:html={g && ps ? trioHTML(g, today, ps) : ''} />
-      <div class="nv-card nv-chartbox">
-        <div data-nv-chart set:html={g && ps ? snowChartSVG(g, today, ps) : `<p class="nv-load">${tx.pg.loading}</p>`} />
-        <div data-nv-chartlg set:html={g && ps ? chartLegendHTML(g, today, ps) : ''} />
-      </div>
-      <div data-nv-type set:html={g ? snowTypeHTML(g, today, null, season, depth) : ''} />
-    </div>
-  </section>
 
   <section class="nv-sec nv-anchor" id="hores">
     <div class="nv-in">
@@ -130,34 +106,11 @@ const description = F.desc({ ...r, aEs: PLACES_ES[r.slug]?.a ?? null }, cotes);
     </div>
   </section>
 
-  <section class="nv-sec nv-anchor" id="dies">
-    <div class="nv-in">
-      <h2 class="nv-h2">{F.diesT}</h2>
-      <div data-nv-week set:html={g ? weekTableHTML(g, today, season, notes) : `<p class="nv-load">${tx.pg.loading}</p>`} />
-      <p class="nv-note-s" data-nv-wnote>{g ? weekNote(g, today) : ''}</p>
-    </div>
-  </section>
-
   <section class="nv-sec nv-anchor" id="mesurada" hidden>
     <div class="nv-in">
       <h2 class="nv-h2">{F.mesT}</h2>
-      <div data-nv-sens></div>
+      <div class="nv-card nvv nv-sensc"><p class="nv-sensc__5" data-nv-ult hidden></p><div data-nv-sens></div></div>
       <p class="nv-note-s">{F.mesNote}</p>
-    </div>
-  </section>
-
-  <section class="nv-sec nv-anchor" id="allaus">
-    <div class="nv-in">
-      <h2 class="nv-h2">{F.allausT}</h2>
-      <ul class="nv-card nv-links">
-        <li>
-          <a href={av.url} rel="noopener">
-            <span class="nv-links__t"><span class="nv-links__k" set:html={icon('alert', 18)} /><span><b>{F.butlleti}</b><small>{av.name}</small></span></span>
-            <Fragment set:html={icon('ext', 18)} />
-          </a>
-        </li>
-      </ul>
-      <p class="nv-note-s">{F.allausNote}</p>
     </div>
   </section>
 
@@ -175,7 +128,7 @@ const description = F.desc({ ...r, aEs: PLACES_ES[r.slug]?.a ?? null }, cotes);
 
   <section class="nv-sec nv-anchor" id="enllacos">
     <div class="nv-in">
-      <h2 class="nv-h2">{F.linksT}</h2>
+      <h2 class="nv-h2">{V.pistes}</h2>
       <ul class="nv-card nv-links">
         {r.estat && (
           <li><a href={r.estat} rel="noopener"><span><b>{F.estatOf}</b><small>{F.estatS}</small></span><Fragment set:html={icon('ext', 18)} /></a></li>
@@ -184,27 +137,31 @@ const description = F.desc({ ...r, aEs: PLACES_ES[r.slug]?.a ?? null }, cotes);
           <li><a href={r.cams} rel="noopener"><span><b>{F.webcams}</b><small>{F.camsS}</small></span><Fragment set:html={icon('ext', 18)} /></a></li>
         )}
         <li><a href={r.web} rel="noopener"><span><b>{F.web}</b><small>{F.webS}</small></span><Fragment set:html={icon('ext', 18)} /></a></li>
+        <li><a href={av.url} rel="noopener"><span><b>{F.butlleti}</b><small>{av.name}</small></span><Fragment set:html={icon('ext', 18)} /></a></li>
       </ul>
     </div>
   </section>
 
   <section class="nv-sec nv-anchor" id="estacio">
     <div class="nv-in">
-      <h2 class="nv-h2">{F.estacioT}</h2>
-      <dl class="nv-dl">
-        {FACTS.map(([k, v, mono]) => <div><dt>{k}</dt><dd class:list={[mono && 'nv-mono']}>{v}</dd></div>)}
-      </dl>
-      <p class="nv-note-s">{F.factsNote}</p>
-      <h3 class="nv-h3 nv-near__t">{F.nearT}</h3>
+      <h2 class="nv-h2">{F.nearT}</h2>
       <div class="nv-near">
         {near.map((n) => <a href={`${tx.base}${n.r.slug}`}>{n.r.name} <small>{Math.round(n.km)} km</small></a>)}
       </div>
+      <details class="nv-card nv-how">
+        <summary>{F.estacioT}</summary>
+        <dl class="nv-dl">
+          {FACTS.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
+        </dl>
+        <p class="nv-note-s">{F.factsNote}</p>
+      </details>
     </div>
   </section>
 </NeuLayout>
 
 <script>
   import { neuFor } from '../../lib/neu/neu.js';
+  import { visualFor } from '../../lib/neu/visual.js';
   import { notaFor, depthToday, sensorsFor } from '../../lib/neu/nota.js';
   import { isOpen, temporadaFor } from '../../lib/neu/temporada.js';
   import { textos } from '../../lib/neu/textos.js';
@@ -214,11 +171,8 @@ const description = F.desc({ ...r, aEs: PLACES_ES[r.slug]?.a ?? null }, cotes);
   // L'idioma de la pàgina (<html lang>): els textos i les peces de Neu en català o en castellà
   const tx = textos(document.documentElement.lang);
   const F = tx.fx;
-  const {
-    groupsOf, todayIdx, snowSum, dayLines, profileSVG, factsHTML, verdictHTML, weekStripHTML, trioHTML, snowChartSVG,
-    chartLegendHTML, snowTypeHTML, weekTableHTML, weekNote, pastSnow, nearSensors, nowHour, hoursHTML, hoursDay, sensorsHTML,
-    NOTA_LEGEND, LEVEL_LEGEND, setMeasured,
-  } = neuFor(tx);
+  const { groupsOf, todayIdx, snowSum, dayLines, profileSVG, pastSnow, nearSensors, nowHour, hoursHTML, hoursDay, setMeasured } = neuFor(tx);
+  const { respostesHTML, setmanaHTML, diaHTML, sensorsBarres } = visualFor(tx);
   const { notesOf } = notaFor(tx);
   const { obreText } = temporadaFor(tx);
 
@@ -266,10 +220,10 @@ const description = F.desc({ ...r, aEs: PLACES_ES[r.slug]?.a ?? null }, cotes);
     const snowing = sel === 0 ? (now?.top?.snow ?? 0) > 0.05 || (now == null && (g.top.days[i]?.snow ?? 0) >= 1) : (g.top.days[i]?.snow ?? 0) >= 1;
     set('[data-nv-prof]', profileSVG(resort, { frz, line, cover, snowing, now: sel === 0 ? now : null }));
     const notes = notesNow(g);
-    set('[data-nv-verd]', verdictHTML(g, today, sel, season(), notes));
-    set('[data-nv-strip]', weekStripHTML(g, today, sel, season(), notes));
-    set('[data-nv-lg]', notes?.some((n: any) => n?.v != null) ? NOTA_LEGEND : LEVEL_LEGEND);
-    $('[data-nv-lg]')!.hidden = !season();
+    const sea = season();
+    set('[data-nv-strip]', setmanaHTML(g, { today, sel, season: sea, notes }));
+    set('[data-nv-dia]', diaHTML(g, { today, k: sel, notes, season: sea }));
+    $('[data-nv-lg]')!.hidden = !notes?.some((n: any) => n?.v != null);
   }
 
   function paint() {
@@ -278,37 +232,32 @@ const description = F.desc({ ...r, aEs: PLACES_ES[r.slug]?.a ?? null }, cotes);
     const sensors = nearSensors(resort, st, 3);
     const now = nowHour(hr);
     // Sense previsió al build ni ara: es diu a cada lloc on s'esperava (la del build, si n'hi ha, es queda)
-    const failed = !g && fc === null && !!$('[data-nv-verd] .nv-load');
-    if (failed) document.querySelectorAll('[data-nv-verd] .nv-load, [data-nv-chart] .nv-load, [data-nv-week] .nv-load').forEach((el) => (el.textContent = tx.pg.fcFail));
+    const failed = !g && fc === null && !!$('[data-nv-strip] .nv-load');
+    if (failed) $('[data-nv-strip] .nv-load')!.textContent = tx.pg.fcFail;
     paintTop(g, sensors, now);
     // El gruix de l'estació, el mateix de la nota (amb els sensors quan arriben)
     const depth = g ? depthToday(g, todayIdx(g.top.days, today), sensorsFor(resort, st ?? null)) : null;
     const ob = obreText(resort, today);
     $('[data-nv-open]')!.hidden = !ob;
     if (ob) $('[data-nv-open] span')!.textContent = ob;
-    if (fc !== undefined && (g || !$('[data-nv-facts] .nv-fact__v small'))) set('[data-nv-facts]', factsHTML(g, { today, now, sensors, wait: hr === undefined || st === undefined, depth }));
     if (g) {
+      set('[data-nv-resp]', respostesHTML(g, { today, depth, notes: notesNow(g), season: season() }));
+      // Els 5 dies d'abans, només si és mesurada
       const ps = pastSnow(g, sensors, today, 5);
-      set('[data-nv-trio]', trioHTML(g, today, ps));
-      set('[data-nv-chart]', snowChartSVG(g, today, ps));
-      set('[data-nv-chartlg]', chartLegendHTML(g, today, ps));
-      set('[data-nv-type]', snowTypeHTML(g, today, sensors, season(), depth));
-      set('[data-nv-week]', weekTableHTML(g, today, season(), notesNow(g)));
-      $('[data-nv-wnote]')!.textContent = weekNote(g, today);
+      const ult = $('[data-nv-ult]')!;
+      ult.hidden = ps.src !== 'mesurada';
+      ult.innerHTML = `${tx.vs.ultims5}: <b>${Math.round(ps.vals.reduce((a: number, x: any) => a + (x.cm ?? 0), 0))} cm</b> (${ps.where ?? ''})`;
     }
     // Hora a hora: avui o, a partir de les 17 h, demà. Si no arriba, la secció no surt
     const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
     const hh = hr ? hoursDay(hr, today, hour) : null;
     const hhHTML = hh ? hoursHTML(hr, hh.date) : '';
     if (hhHTML) { set('[data-nv-hours]', hhHTML); $('[data-nv-hhtitle]')!.textContent = F.hhTitle(hh!.word); }
-    const hideHours = hr === null || (hr !== undefined && !hhHTML);
-    $('#hores')!.hidden = hideHours;
-    $('[data-nv-tabs] a[href="#hores"]')!.hidden = hideHours;
+    $('#hores')!.hidden = hr === null || (hr !== undefined && !hhHTML);
     // Neu mesurada: només si hi ha algun sensor a prop
-    const sens = sensorsHTML(sensors);
+    const sens = sensorsBarres(sensors);
     if (sens) set('[data-nv-sens]', sens);
     $('#mesurada')!.hidden = !sens;
-    $('[data-nv-tabs] a[href="#mesurada"]')!.hidden = !sens;
   }
 
   // Per provar fora de temporada: ?temporada passa als enllaços de Neu
@@ -325,20 +274,10 @@ const description = F.desc({ ...r, aEs: PLACES_ES[r.slug]?.a ?? null }, cotes);
     if (!b) return;
     sel = Number(b.dataset.k);
     const g = group();
-    if (g) paintTop(g, nearSensors(resort, st, 3), nowHour(hr));
+    if (!g) { sel = 0; return; }
+    paintTop(g, nearSensors(resort, st, 3), nowHour(hr));
+    $(`[data-nv-strip] [data-k="${sel}"]`)?.focus({ preventScroll: true });
   });
-
-  // Pestanyes: la secció que es veu queda marcada
-  const tabs = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-nv-tabs] a'));
-  if ('IntersectionObserver' in window) {
-    const vis = new Map<string, boolean>();
-    const io = new IntersectionObserver((es) => {
-      es.forEach((e) => vis.set(e.target.id, e.isIntersecting));
-      const on = tabs.find((a) => vis.get(a.hash.slice(1)) && !a.hidden);
-      if (on) tabs.forEach((a) => a.classList.toggle('is-on', a === on));
-    }, { rootMargin: '-60px 0px -55% 0px' });
-    tabs.forEach((a) => { const s = document.getElementById(a.hash.slice(1)); if (s) io.observe(s); });
-  }
 
   const getJson = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${u} ${r.status}`))));
 

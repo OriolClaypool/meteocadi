@@ -25,7 +25,6 @@ export function neuFor(tx) {
   const thousands = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const r100 = (v) => Math.round(v / 100) * 100;
-  const cm0 = (v) => Math.max(0, Math.round(v ?? 0));
   // "de 10 km/h", però "d'11 km/h" i "d'1 cm" (u i onze comencen amb vocal)
   const de = tx.de;
   // Unitats enganxades al número (que no quedin soles a la línia següent)
@@ -45,7 +44,6 @@ export function neuFor(tx) {
   const snowInk = inkOf(SNOW);
   const depthFill = fillOf(DEPTH);
   const depthInk = inkOf(DEPTH);
-  const SNOW_LEGEND = [1, 5, 10, 20, 30, 50].map((v) => ({ v, c: snowFill(v) }));
 
   // Llegenda de l'escala (neu nova o gruix)
   function scaleHTML(kind = 'snow') {
@@ -81,9 +79,6 @@ export function neuFor(tx) {
   };
   const icon = (name, size = 20, cls = '') =>
     `<svg class="nv-ic${cls ? ` ${cls}` : ''}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] ?? ''}</svg>`;
-  // Tipus de dia (dayVerdict) → icona i color
-  const KIND_ICON = { snow: ['snow', ''], snowtop: ['snow', ''], rain: ['rain', 'is-rain'], wind: ['wind', ''], sun: ['sun', 'is-sun'], part: ['part', ''], cloud: ['cloud', ''], fog: ['fog', ''] };
-  const kindIcon = (kind, size = 20) => (KIND_ICON[kind] ? icon(KIND_ICON[kind][0], size, KIND_ICON[kind][1]) : '');
   const KIND_TEXT = tx.kindText;
   // Tipus de dia de ski.js, però amb precipitació feble (menys de 3 cm de neu a dalt i 3 mm) mana el cel: un dia de sol
   // amb 2 cm de neu a primera hora no és un "dia de nevada" (el 18 de gener de 2026 a Baqueira deia "neu a dalt i pluja
@@ -98,13 +93,6 @@ export function neuFor(tx) {
       return { ...v, kind, light: p >= 0.5 };
     }
     return v;
-  }
-  // Codi WMO de l'hora → icona
-  function codeIcon(code, size = 24) {
-    if (code == null) return '';
-    const k = code <= 1 ? 'sun' : code === 2 ? 'part' : code === 3 ? 'cloud' : code === 45 || code === 48 ? 'fog'
-      : (code >= 71 && code <= 77) || code === 85 || code === 86 ? 'snow' : 'rain';
-    return kindIcon(k, size);
   }
 
   // ------------------------------------------------------------------ nota (0 a 10)
@@ -133,20 +121,6 @@ export function neuFor(tx) {
 
   // Llegenda de la nota (mapa i fitxa)
   const NOTA_LEGEND = `<p class="nv-nlg" aria-label="${tx.notaLegendAria}">${tx.notaRanges.map(([l, t]) => `<span><i class="nv-nota--${l}"></i><b>${NOTA_LABEL[l]}</b> ${t}</span>`).join('')}</p>`;
-
-  // Les parts de la nota en barres (sense xifres: la nota no és la mitjana, és el producte; el color diu quant en treu)
-  const PARTS = tx.parts;
-  function partsHTML(n, { text = false } = {}) {
-    if (!n || n.v == null) return '';
-    return `<div class="nv-parts${text ? ' has-text' : ''}">${PARTS.filter(([k]) => n.f[k] != null)
-      .map(([k, t]) => {
-        const v = n.f[k];
-        const lv = partLevel(v);
-        const tx = text ? partTxt(n, k) : '';
-        return `<div class="nv-part"><span class="nv-part__k">${t}</span><span class="nv-part__bar" role="img" aria-label="${esc(`${t}: ${partTxt(n, k)}`)}"><i class="nv-nota--${lv}" style="width:${Math.max(4, Math.round(v * 100))}%"></i></span>${tx ? `<span class="nv-part__t">${esc(tx)}</span>` : ''}</div>`;
-      })
-      .join('')}</div>`;
-  }
 
   // ------------------------------------------------------------------ dades
 
@@ -189,26 +163,6 @@ export function neuFor(tx) {
   const frzOf = (d) => (d?.frz ? (d.frz.min + d.frz.max) / 2 : null);
   // Cota de neu: uns 300 m per sota de la isoterma de 0 °C (com a ski.js)
   const lineOf = (d) => (frzOf(d) == null ? null : Math.max(0, r100(frzOf(d) - 300)));
-
-  // Millor dia per esquiar dels 7 propers: el que té més estacions amb un dia bo o molt bo i, aquell dia, la millor
-  function bestDay(groups, today) {
-    if (!groups?.length) return null;
-    const days0 = groups[0].top.days;
-    const i0 = todayIdx(days0, today);
-    let best = null;
-    for (let k = 0; k < 7; k++) {
-      const i = i0 + k;
-      if (!days0[i]) break;
-      const rs = groups.map((g) => ({ g, r: rateDay(g.top, g.base, i) })).filter((x) => x.r);
-      if (!rs.length) continue;
-      const good = rs.filter((x) => x.r.level >= 3).length;
-      rs.sort((a, b) => b.r.score - a.r.score || snowSum(b.g.top.days, i - 2, 2) - snowSum(a.g.top.days, i - 2, 2));
-      const top = rs[0];
-      const score = good * 100 + top.r.score;
-      if (!best || score > best.score) best = { k, i, date: days0[i].date, g: top.g, r: top.r, same: rs.filter((x) => x.r.level === top.r.level).length, score };
-    }
-    return best && best.r.level >= 3 ? best : null;
-  }
 
   // Millor dia per esquiar segons la nota: el dia amb la millor estació (i, si s'empaten, amb més estacions
   // bones); filter: quines estacions compten (p. ex. només les d'esquí alpí)
@@ -385,37 +339,6 @@ export function neuFor(tx) {
     return age >= -1 && age <= 4 ? { text: String(text), signa: signa ? String(signa) : '' } : null;
   }
 
-  // Les cinc millors estacions del dia k per a la primera pantalla, en files compactes: nom, nota (en temporada) o
-  // gruix (fora), neu nova prevista i icona del temps. Sense neu enlloc, la frase de noSnowText ('' si no hi ha previsió)
-  function topHTML(groups, { today, k = 0, season = true, notes = null, stations = null, type = 'totes', base = tx.base }) {
-    if (!groups?.length) return '';
-    const nos = noSnowText(groups, today, stations);
-    if (nos) return `<p class="nv-t5__none">${esc(nos)}</p>`;
-    const i0 = todayIdx(groups[0].top.days, today);
-    const i = i0 + k;
-    const date = groups[0].top.days[i]?.date ?? today;
-    // Amb nota, només les estacions obertes aquell dia; si no n'hi ha cap, la llista de la neu (com fora de temporada)
-    const useNota = !!(season && notes) && groups.some((g) => resortFilter('totes', type)(g.resort) && isOpen(g.resort, date));
-    const rows = groups
-      .filter((g) => resortFilter('totes', type)(g.resort) && (!useNota || isOpen(g.resort, date)))
-      .map((g) => {
-        const d = g.top.days[i];
-        const n = useNota ? notes[g.resort.slug]?.[k] ?? null : null;
-        const depth = useNota ? null : depthToday(g, i0, sensorsFor(g.resort, stations));
-        return { g, d, n, nova: Math.max(0, d?.snow ?? 0), cm: depth?.cm ?? 0 };
-      })
-      // Sense nota: per la neu nova del dia en cm sencers (com es veu) i, si s'empaten, pel gruix
-      .sort((a, b) => (useNota ? (b.n?.v ?? -1) - (a.n?.v ?? -1) : Math.round(b.nova) - Math.round(a.nova) || Math.round(b.cm) - Math.round(a.cm)) || a.g.resort.name.localeCompare(b.g.resort.name, 'ca'))
-      .slice(0, 5);
-    const lis = rows.map(({ g, d, n, nova, cm }) => {
-      const main = useNota
-        ? (n?.v != null ? `<span class="nv-t5__n nv-nota--${n.level}" title="${esc(n.label)}">${notaFmt(n.v)}</span>` : '<span class="nv-t5__n nv-nota--x">…</span>')
-        : `<span class="nv-t5__v"><b>${cm >= 3 ? Math.round(cm) : 0}</b> cm</span>`;
-      return `<li><a class="nv-t5__r" href="${base}${g.resort.slug}"><span class="nv-t5__name">${esc(g.resort.short ?? g.resort.name)}</span>${main}<span class="nv-t5__v"><b>${nova >= 0.5 ? `+${Math.round(nova)}` : '0'}</b> ${tx.cmNova}</span><span class="nv-t5__ic">${codeIcon(d?.code, 24)}</span></a></li>`;
-    });
-    return `<ol class="nv-t5__l">${lis.join('')}</ol>`;
-  }
-
   // La neu caiguda els n dies abans d'avui: mesurada al sensor més proper o, si no n'hi ha, la del model
   function pastSnow(g, sensors, today, n) {
     const s = sensors?.[0];
@@ -428,14 +351,6 @@ export function neuFor(tx) {
     }
     const by = Object.fromEntries((g?.top?.days ?? []).map((d) => [d.date, d.snow]));
     return { src: 'estimada', where: null, vals: days.map((d) => ({ date: d, cm: by[d] ?? null })) };
-  }
-
-  // Per a la portada: l'estació amb més neu nova en 24 h (si n'hi ha) o, si no, la que en té més
-  function measuredPick(stations) {
-    const ok = (stations ?? []).filter((s) => s.now != null && s.alt >= 1500);
-    if (!ok.length) return null;
-    const fresh = ok.filter((s) => (s.d24 ?? 0) >= 3).sort((a, b) => b.d24 - a.d24);
-    return fresh[0] ?? [...ok].sort((a, b) => b.now - a.now)[0];
   }
 
   // ------------------------------------------------------------------ mapa
@@ -481,144 +396,8 @@ export function neuFor(tx) {
 
   // ------------------------------------------------------------------ portada
 
-  // Barres petites: els dies abans d'avui (gris) i els propers (escala de la neu)
-  function sparkHTML(past, fut, selDate) {
-    const H = 30;
-    const max = Math.max(24, ...past.map((x) => x.cm ?? 0), ...fut.map((x) => x.cm ?? 0));
-    const h = (cm) => (cm == null || cm < 0.5 ? 3 : Math.max(4, Math.round((cm / max) * H)));
-    const bar = (cm, isPast) => `<span class="nv-spark__b${cm == null || cm < 0.5 ? ' is-zero' : ''}" style="height:${h(cm)}px;${cm >= 0.5 && !isPast ? `background:${snowFill(Math.max(1, cm))}` : ''}"></span>`;
-    const lab = (d, isPast) => `<span class="${isPast ? '' : 'is-fut'}${d === selDate ? ' is-sel' : ''}">${dayShort(d)}</span>`;
-    const desc = [...past.map((x) => tx.dayCm(dayName(x.date), x.cm == null ? null : cm0(x.cm))), ...fut.map((x) => tx.dayCmPrev(dayName(x.date), cm0(x.cm)))].join(', ');
-    return `<div class="nv-spark" role="img" aria-label="${esc(tx.sparkAria(desc))}"><div class="nv-spark__bars">${past.map((x) => bar(x.cm, true)).join('')}${fut.map((x) => bar(x.cm, false)).join('')}</div><div class="nv-spark__days" aria-hidden="true">${past.map((x) => lab(x.date, true)).join('')}${fut.map((x) => lab(x.date, false)).join('')}</div></div>`;
-  }
-
   // Filtre de la llista i el mapa: zona (totes, cat, and) i tipus d'esquí (alpi, fons o totes)
   const resortFilter = (zone = 'totes', type = 'totes') => (r) => (zone === 'totes' || r.country === zone) && (type === 'totes' || r.type === type);
-
-  // Rànquing del dia k (0 avui … 6) per la nota, de millor a pitjor: posició, nota, el perquè i les parts
-  function rankHTML(groups, notes, { k = 0, zone = 'totes', type = 'totes', base = tx.base }) {
-    if (!groups?.length || !notes) return '';
-    const rows = groups
-      .filter((g) => resortFilter(zone, type)(g.resort))
-      .map((g) => ({ g, n: notes[g.resort.slug]?.[k] ?? null }))
-      .sort((a, b) => (a.n?.closed ? 1 : 0) - (b.n?.closed ? 1 : 0) || (b.n?.v ?? -1) - (a.n?.v ?? -1) || (b.n?.cm ?? 0) - (a.n?.cm ?? 0) || (a.g.resort.obre ?? '9').localeCompare(b.g.resort.obre ?? '9') || a.g.resort.name.localeCompare(b.g.resort.name, 'ca'));
-    if (!rows.length) return `<p class="nv-empty">${tx.noZone}</p>`;
-    return `<ol class="nv-list nv-rank">${rows
-      .map(({ g, n }, j) => {
-        const res = g.resort;
-        // Encara tancada: sense posició ni nota, amb quan obre
-        if (n?.closed) return `<li class="nv-card nv-row nv-rk is-closed">
-<div class="nv-row__top"><span class="nv-rk__pos" aria-hidden="true">·</span><div class="nv-row__id"><a class="nv-row__name" href="${base}${res.slug}">${esc(res.name)}</a><p class="nv-row__meta">${esc(res.zone)} · ${tx.kindLow(res.type)}</p></div><span class="nv-nota nv-nota--x nv-nota--closed"><small>${tx.tancada}</small></span></div>
-<p class="nv-rk__why">${esc(n.why)}</p>
-</li>`;
-        return `<li class="nv-card nv-row nv-rk">
-<div class="nv-row__top"><span class="nv-rk__pos" aria-hidden="true">${j + 1}</span><div class="nv-row__id"><a class="nv-row__name" href="${base}${res.slug}">${esc(res.name)}</a><p class="nv-row__meta">${esc(res.zone)} · ${tx.kindLow(res.type)}</p></div>${n?.v != null ? notaBadge(n) : '<span class="nv-nota nv-nota--x"><b>—</b></span>'}</div>
-${n?.why ? `<p class="nv-rk__why">${esc(n.why)}</p>` : ''}
-${n?.depth && n.cm != null && n.cm >= 3 ? `<p class="nv-rk__src">${esc(depthSource(n))}.</p>` : ''}
-${partsHTML(n)}
-</li>`;
-      })
-      .join('')}</ol>`;
-  }
-
-  // Llista d'estacions per al dia k (0 avui … 6): en temporada, el rànquing per la nota (si n'hi ha) o pel temps per
-  // esquiar; fora, per la neu prevista
-  function listHTML(groups, { today, k = 0, zone = 'totes', type = 'totes', stations = null, base = tx.base, season = true, notes = null }) {
-    if (!groups?.length) return '';
-    const nos = noSnowText(groups.filter((g) => resortFilter(zone, type)(g.resort)), today, stations);
-    if (nos) return `<p class="nv-empty nv-nosnow">${esc(nos)}</p>`;
-    if (season && notes) return rankHTML(groups, notes, { k, zone, type, base });
-    const i0 = todayIdx(groups[0].top.days, today);
-    const i = i0 + k;
-    const selDate = groups[0].top.days[i]?.date;
-    const rows = groups
-      .filter((g) => resortFilter(zone, type)(g.resort))
-      .map((g) => ({ g, r: season && isOpen(g.resort, selDate ?? today) ? rateDay(g.top, g.base, i) : null, tot: snowSum(g.top.days, i0, 3) }))
-      .sort((a, b) => (b.r?.score ?? -1) - (a.r?.score ?? -1) || b.tot - a.tot || a.g.resort.name.localeCompare(b.g.resort.name, 'ca'));
-    if (!rows.length) return `<p class="nv-empty">${tx.noZone}</p>`;
-    return `<ol class="nv-list">${rows
-      .map(({ g, r, tot }) => {
-        const res = g.resort;
-        const sens = nearSensors(res, stations, 1);
-        const past = pastSnow(g, sens, today, 2).vals;
-        const fut = [0, 1, 2, 3, 4, 5, 6].map((kk) => ({ date: g.top.days[i0 + kk]?.date, cm: g.top.days[i0 + kk]?.snow ?? 0 })).filter((x) => x.date);
-        const windK = [0, 1, 2].find((kk) => (g.top.days[i0 + kk]?.gust ?? 0) >= 70);
-        const wind = windK != null ? `<p class="nv-badge nv-badge--wind">${icon('wind', 13)}${tx.windBadge(dayWord(g.top.days[i0 + windK].date, windK))}</p>` : '';
-        return `<li class="nv-card nv-row">
-<div class="nv-row__top"><div class="nv-row__id"><a class="nv-row__name" href="${base}${res.slug}">${esc(res.name)}</a><p class="nv-row__meta">${esc(res.zone)} · ${tx.kindLow(res.type)}</p></div>${r ? pill(r.level) : ''}</div>
-${wind}
-<div class="nv-row__bot">${sparkHTML(past, fut, k > 0 ? selDate : null)}<p class="nv-row__tot"><b>${num(tot, 0)}</b> cm<small>${tx.en3dies}</small></p></div>
-</li>`;
-      })
-      .join('')}</ol>`;
-  }
-
-  // Targeta del millor dia segons la nota: el dia, la nota, l'estació i per què (gruix, neu nova, sol)
-  function bestNotaCard(b, base, type) {
-    const n = b.n;
-    const why = [];
-    // Si tota la neu de terra és nova, una sola xifra: "Uns 30 cm de neu nova" (nota.js, allNew)
-    if (allNew(n)) why.push([icon('snow', 16, 'is-ice'), tx.card.allNew(cap(depthTxt(n)), n.q === 'pols')]);
-    else {
-      if (n.cm != null && n.cm >= 25) why.push([icon('flake', 16, 'is-ice'), tx.card.depth(cap(depthTxt(n)))]);
-      if (n.fresh >= 5) why.push([icon('snow', 16, 'is-ice'), tx.card.fresh(Math.round(n.fresh), n.q === 'pols')]);
-    }
-    if (n.rate.good.includes('sun')) why.push([icon('sun', 16, 'is-sun'), tx.card.sol]);
-    else if (n.rate.good.includes('calm')) why.push([icon('wind', 16), tx.card.pocVent]);
-    const more = b.same - 1;
-    const what = type === 'fons' ? tx.card.perFons : '';
-    return `<a class="nv-hcard nv-hcard--wide" href="${base}${b.g.resort.slug}">
-<span class="nv-eyebrow nv-eyebrow--ice">${tx.card.best}${what}</span>
-<span class="nv-hcard__row"><span class="nv-hcard__day">${dayLabel(b.date, b.k)}</span>${notaBadge(n)}</span>
-<span class="nv-hcard__name">${esc(b.g.resort.name)}${more > 0 ? ` <span>${tx.card.more(more)}</span>` : ''}</span>
-${why.length ? `<span class="nv-hcard__why">${why.slice(0, 3).map(([ic, t]) => `<span>${ic}${esc(t)}</span>`).join('')}</span>` : ''}
-</a>`;
-  }
-
-  // Targetes de dalt de la portada: millor dia (en temporada) i on nevarà més
-  // wait: la previsió encara es carrega (si no n'hi ha i no s'espera, no surt cap targeta)
-  // notes (allNotes): el millor dia surt de la nota; type: el tipus d'esquí triat a la llista
-  function forecastCardsHTML(groups, { today, base = tx.base, season = true, wait = true, notes = null, type = 'totes' }) {
-    const bn = groups && season && notes ? bestDayNota(groups, notes, today, resortFilter('totes', type)) : null;
-    const b = groups && season && !notes ? bestDay(groups, today) : null;
-    const m = groups ? mostSnow(groups, today, 3) : null;
-    const out = [];
-    if (bn) out.push(bestNotaCard(bn, base, type));
-    else if (b) {
-      const prev = snowSum(b.g.top.days, b.i - 2, 2);
-      const T = b.g.top.days[b.i];
-      const why = [];
-      if ((T.sun ?? 0) >= 6 || (T.sun == null && T.code != null && T.code <= 1)) why.push([icon('sun', 16, 'is-sun'), tx.card.sol]);
-      if (prev >= 5) why.push([icon('flake', 16, 'is-ice'), tx.card.cmNew(num(prev, 0))]);
-      if ((T.gust ?? 0) < 30) why.push([icon('wind', 16), tx.card.pocVent]);
-      const more = b.same - 1;
-      out.push(`<a class="nv-hcard nv-hcard--wide" href="${base}${b.g.resort.slug}">
-<span class="nv-eyebrow nv-eyebrow--ice">${tx.card.best}</span>
-<span class="nv-hcard__row"><span class="nv-hcard__day">${dayLabel(b.date, b.k)}</span>${pill(b.r.level)}</span>
-<span class="nv-hcard__name">${esc(b.g.resort.name)}${more > 0 ? ` <span>${tx.card.more(more)}</span>` : ''}</span>
-${why.length ? `<span class="nv-hcard__why">${why.map(([ic, t]) => `<span>${ic}${t}</span>`).join('')}</span>` : ''}
-</a>`);
-    } else if (groups && season) {
-      out.push(`<div class="nv-hcard nv-hcard--wide"><span class="nv-eyebrow nv-eyebrow--ice">${tx.card.best}</span><span class="nv-hcard__name">${tx.card.noGood}</span>${notes ? `<span class="nv-hcard__sub">${tx.card.noGoodSub}</span>` : ''}</div>`);
-    }
-    if (m && m.top.cm >= 1) {
-      out.push(`<a class="nv-hcard" href="${base}${m.top.g.resort.slug}"><span class="nv-eyebrow nv-eyebrow--ice">${tx.card.most}</span><span class="nv-hcard__big">${num(m.top.cm, 0)}<small> cm</small></span><span class="nv-hcard__name nv-hcard__name--s">${esc(m.top.g.resort.name)}</span><span class="nv-hcard__sub">${tx.card.fromTo(m.end ? dayName(m.end) : null)}</span></a>`);
-    } else if (m) {
-      out.push(`<div class="nv-hcard"><span class="nv-eyebrow nv-eyebrow--ice">${tx.card.most}</span><span class="nv-hcard__big">0<small> cm</small></span><span class="nv-hcard__sub">${tx.card.noSnow3}</span></div>`);
-    } else if (wait) {
-      out.push(`<div class="nv-hcard is-wait"><span class="nv-eyebrow nv-eyebrow--ice">${tx.card.most}</span><span class="nv-hcard__big">…</span><span class="nv-hcard__sub">${tx.card.loading}</span></div>`);
-    }
-    return out.join('');
-  }
-
-  // Targeta de la neu mesurada: stations undefined mentre es carrega (en espera), null si no ha arribat (cap targeta)
-  function measuredCardHTML(stations) {
-    if (stations === undefined) return `<div class="nv-hcard is-wait"><span class="nv-eyebrow nv-eyebrow--ice">${tx.card.measured}</span><span class="nv-hcard__big">…</span><span class="nv-hcard__sub">${tx.card.loadingSens}</span></div>`;
-    const s = measuredPick(stations);
-    if (!s) return '';
-    const up = (s.d24 ?? 0) >= 1;
-    return `<a class="nv-hcard" href="#mapa" data-layer="gruix"><span class="nv-eyebrow nv-eyebrow--ice">${tx.card.measured}</span><span class="nv-hcard__big">${num(s.now, 0)}<small> cm</small></span><span class="nv-hcard__name nv-hcard__name--s">${esc(s.name)}, ${thousands(s.alt)}\u00A0m</span><span class="nv-hcard__sub${up ? ' is-ice' : ''}">${up ? tx.card.plus24h(num(s.d24, 0)) : s.d24 == null ? tx.card.gruixAra : tx.card.noNew24}</span></a>`;
-  }
 
   // ------------------------------------------------------------------ fitxa d'una estació
 
@@ -735,109 +514,6 @@ ${why.length ? `<span class="nv-hcard__why">${why.map(([ic, t]) => `<span>${ic}$
     return parts.join(' ');
   }
 
-  // Capçalera del dia triat: quin dia, la nota (o la valoració del temps), títol i text i, amb nota, les seves parts
-  // notes: les 7 notes de l'estació (nota.js, notesOf)
-  function verdictHTML(g, today, k = 0, season = true, notes = null) {
-    const i0 = todayIdx(g.top.days, today);
-    const i = i0 + k;
-    const d = g.top.days[i];
-    if (!d) return '';
-    const n = season && notes?.[k]?.v != null ? notes[k] : null;
-    // Encara tancada aquell dia: ni nota ni valoració del temps, i quan obre
-    const c = notes?.[k]?.closed ? notes[k] : !isOpen(g.resort, d.date) ? { why: '' } : null;
-    const r = season && !n && !c ? rateDay(g.top, g.base, i) : null;
-    const eb = tx.verd.eb(k, d.date);
-    const parts = n?.v != null
-      ? `<div class="nv-verd__nota"><p class="nv-verd__why">${esc(n.why)}</p>${partsHTML(n, { text: true })}${n.depth ? `<p class="nv-verd__src">${esc(tx.verd.gruix(depthSource(n).replace(/^./, (c) => c.toLowerCase())))}</p>` : ''}</div>`
-      : '';
-    const shut = c && season ? `<p class="nv-verd__closed">${icon('alert', 16)}<span>${esc(tx.verd.closed(c.why))}</span></p>` : '';
-    return `<div class="nv-verd__h"><span class="nv-eyebrow">${eb}</span>${n?.v != null ? notaBadge(n, { big: true }) : c && season ? `<span class="nv-nota nv-nota--x nv-nota--closed is-big"><small>${tx.tancada}</small></span>` : r ? pill(r.level) : ''}</div><h2 class="nv-verd__t">${esc(dayTitle(g, i))}</h2><p class="nv-verd__p">${esc(dayText(g, i))}</p>${shut}${parts}`;
-  }
-
-  // Els 7 dies en petit: tipus de dia i, en temporada, la nota (o el dia d'esquí). Cada dia és un botó (data-k)
-  function weekStripHTML(g, today, sel = 0, season = true, notes = null) {
-    const i0 = todayIdx(g.top.days, today);
-    const cells = [];
-    for (let k = 0; k < 7; k++) {
-      const i = i0 + k;
-      const d = g.top.days[i];
-      if (!d) break;
-      const v = dayVerdict(g, i);
-      const n = season && notes?.[k]?.v != null ? notes[k] : null;
-      const c = season && (notes?.[k]?.closed || !isOpen(g.resort, d.date));
-      const r = season && !n && !c ? rateDay(g.top, g.base, i) : null;
-      const lab = `${dayLabel(d.date, k)}: ${v ? KIND_TEXT[v.kind].toLowerCase() : ''}${n?.v != null ? tx.strip.nota(notaFmt(n.v)) : c ? tx.strip.closed : r ? tx.strip.level(LEVEL[r.level][0].toLowerCase()) : ''}`;
-      const mark = n?.v != null ? `<b class="nv-wk__n nv-nota--${n.level}">${notaFmt(n.v)}</b>` : c ? `<b class="nv-wk__n nv-nota--x" title="${tx.tancada}">—</b>` : r ? `<i class="nv-lv nv-lv--${LEVEL[r.level][1]}"></i>` : '';
-      cells.push(`<li><button type="button" class="nv-wk__d${k === sel ? ' is-sel' : ''}" data-k="${k}" aria-pressed="${k === sel}" aria-label="${esc(lab)}"><span>${dayShort(d.date)}</span>${v ? kindIcon(v.kind) : ''}${mark}</button></li>`);
-    }
-    return `<ul class="nv-wk">${cells.join('')}</ul>`;
-  }
-
-  const LEVEL_LEGEND = `<p class="nv-wk__lg">${[4, 3, 2, 1].map((l) => `<span><i class="nv-lv nv-lv--${LEVEL[l][1]}"></i>${LEVEL[l][0]}</span>`).join('')}</p>`;
-
-  // Neu caiguda i prevista: tres xifres (ps: pastSnow)
-  function trioHTML(g, today, ps) {
-    const i0 = todayIdx(g.top.days, today);
-    const known = ps.vals.filter((x) => x.cm != null);
-    const past = known.reduce((a, x) => a + Math.max(0, x.cm), 0);
-    const box = (k, v, s, fut) => `<div><p>${k}</p><b${fut ? ' class="is-fut"' : ''}>${v}<small> cm</small></b><p>${s}</p></div>`;
-    return `<div class="nv-trio">${[
-      box(tx.trio.past(ps.vals.length), known.length ? num(past, 0) : '—', ps.src === 'mesurada' ? tx.trio.mesuradaA(esc(ps.where)) : tx.trio.estimadaCim),
-      box(tx.trio.prox3, num(snowSum(g.top.days, i0, 3), 0), tx.trio.previstaCim, true),
-      box(tx.trio.dies47, num(snowSum(g.top.days, i0 + 3, 4), 0), tx.trio.previstaCim, true),
-    ].join('')}</div>`;
-  }
-
-  // Gràfic de la neu nova: els dies abans d'avui (mesurada o estimada, ps: pastSnow) i els 7 propers (prevista al cim)
-  function snowChartSVG(g, today, ps) {
-    const past = ps.vals;
-    const i0 = todayIdx(g.top.days, today);
-    const fut = [];
-    for (let k = 0; k < 7; k++) {
-      const d = g.top.days[i0 + k];
-      if (!d) break;
-      const v = dayVerdict(g, i0 + k);
-      fut.push({ date: d.date, cm: Math.max(0, d.snow ?? 0), rain: v?.kind === 'snowtop' || v?.kind === 'rain', k });
-    }
-    const W = 326, BASE = 118, MAXH = 78;
-    const max = Math.max(10, ...past.map((x) => x.cm ?? 0), ...fut.map((x) => x.cm));
-    const hh = (cm) => (cm * MAXH) / max;
-    const desc = tx.chart.aria(ps.src === 'mesurada', ps.where, past.map((x) => tx.dayCm(dayName(x.date), x.cm == null ? null : cm0(x.cm))).join(', '), fut.map((x) => tx.dayCmRain(dayName(x.date), cm0(x.cm), x.rain)).join(', '));
-    const out = [`<svg class="nv-chart" viewBox="0 0 ${W} 150" role="img" aria-label="${esc(desc)}">`, `<path d="M4 ${BASE}H${W - 4}" stroke="#C9D3DF" stroke-width="1"/>`];
-    const xp = (j) => 10 + j * 26;
-    const xf = (j) => 150 + j * 24;
-    past.forEach((x, j) => {
-      const X = xp(j);
-      if (x.cm == null) out.push(`<text x="${X + 9}" y="${BASE - 4}" text-anchor="middle" class="nv-chart__na">·</text>`);
-      else if (x.cm < 0.5) out.push(`<rect x="${X}" y="${BASE - 2}" width="18" height="2" fill="#DCE3EC"/>`);
-      else out.push(`<rect x="${X}" y="${(BASE - hh(x.cm)).toFixed(1)}" width="18" height="${hh(x.cm).toFixed(1)}" rx="3" fill="#A3B1C2"/><text x="${X + 9}" y="${(BASE - hh(x.cm) - 6).toFixed(1)}" text-anchor="middle" class="nv-chart__v">${num(x.cm, 0)}</text>`);
-      out.push(`<text x="${X + 9}" y="140" text-anchor="middle" class="nv-chart__d">${dayShort(x.date)}</text>`);
-    });
-    out.push(`<path d="M141 15V124" stroke="#0E1C2F" stroke-width="1" stroke-dasharray="3 3" opacity="0.5"/><text x="141" y="10" text-anchor="middle" class="nv-chart__now">${tx.avui}</text>`);
-    fut.forEach((x, j) => {
-      const X = xf(j);
-      if (x.cm < 0.5) out.push(`<rect x="${X}" y="${BASE - 2}" width="18" height="2" fill="#DCE3EC"/>`);
-      else {
-        const fill = snowFill(Math.max(1, x.cm));
-        out.push(`<rect x="${X}" y="${(BASE - hh(x.cm)).toFixed(1)}" width="18" height="${hh(x.cm).toFixed(1)}" rx="3" fill="${fill}"${x.cm < 5 ? ' stroke="#6FAEF5" stroke-width="1"' : ''}/><text x="${X + 9}" y="${(BASE - hh(x.cm) - 6).toFixed(1)}" text-anchor="middle" class="nv-chart__v is-fut">${num(x.cm, 0)}</text>`);
-      }
-      if (x.rain) out.push(`<circle cx="${X + 9}" cy="125" r="3" fill="#2E9E7A"/>`);
-      out.push(`<text x="${X + 9}" y="140" text-anchor="middle" class="nv-chart__d is-fut${x.k === 0 ? ' is-today' : ''}">${dayShort(x.date)}</text>`);
-    });
-    out.push('</svg>');
-    return out.join('');
-  }
-
-  // Llegenda del gràfic de neu
-  function chartLegendHTML(g, today, ps) {
-    const i0 = todayIdx(g.top.days, today);
-    const rain = [0, 1, 2, 3, 4, 5, 6].some((k) => {
-      const v = g.top.days[i0 + k] ? dayVerdict(g, i0 + k) : null;
-      return v?.kind === 'snowtop' || v?.kind === 'rain';
-    });
-    return `<p class="nv-legend-s"><span><i style="background:#A3B1C2"></i>${ps.src === 'mesurada' ? tx.chart.legMes(esc(ps.where)) : tx.chart.legEst}</span><span><i style="background:#6FAEF5"></i>${tx.chart.legPrev}</span>${rain ? `<span><i class="is-dot" style="background:#2E9E7A"></i>${tx.chart.legRain}</span>` : ''}</p>`;
-  }
-
   // Tipus de neu probable d'un dia (regles senzilles a partir de la previsió; orientatiu)
   function snowType(g, i) {
     const T = g.top.days[i], B = g.base?.days?.[i] ?? T;
@@ -855,66 +531,6 @@ ${why.length ? `<span class="nv-hcard__why">${why.map(([ic, t]) => `<span>${ic}$
     if (rainBefore && (T.min ?? 0) <= -2) return { ...S.dura };
     if ((B.max ?? 0) >= 6 && (T.min ?? 0) <= 0) return { ...S.primavera };
     return { ...S.compactada };
-  }
-
-  // Targeta del tipus de neu del millor dels 3 pròxims dies (només en temporada, amb l'estació oberta i neu a terra)
-  // depth (nota.js, depthToday): amb menys de 15 cm a terra no es parla de "pols a tota l'estació"
-  function snowTypeHTML(g, today, sensors, season = true, depth = null) {
-    if (!season) return '';
-    const i0 = todayIdx(g.top.days, today);
-    const ks = [0, 1, 2].filter((k) => g.top.days[i0 + k] && isOpen(g.resort, g.top.days[i0 + k].date));
-    if (!ks.length) return '';
-    if (depth && depth.cm < 15) return '';
-    const k = ks.map((kk) => ({ kk, s: rateDay(g.top, g.base, i0 + kk)?.score ?? 0 })).sort((a, b) => b.s - a.s)[0].kk;
-    const s = sensors?.[0];
-    if (s?.now != null && s.now < 5 && snowSum(g.top.days, i0 + k - 2, 3) < 5) return '';
-    const t = snowType(g, i0 + k);
-    if (!t) return '';
-    return `<div class="nv-card nv-type"><span class="nv-type__ic">${icon('flake', 22)}</span><div><span class="nv-eyebrow">${tx.st.eb(dayWord(g.top.days[i0 + k].date, k))}</span><p class="nv-type__t">${esc(t.t)}</p><p class="nv-type__s">${esc(t.s)}</p></div></div>`;
-  }
-
-  // Taula dels 7 dies (en temporada, l'última columna és la nota o, sense nota, el dia d'esquí)
-  function weekTableHTML(g, today, season = true, notes = null) {
-    const i0 = todayIdx(g.top.days, today);
-    const rows = [];
-    for (let k = 0; k < 7; k++) {
-      const i = i0 + k;
-      const d = g.top.days[i];
-      if (!d) break;
-      const v = dayVerdict(g, i);
-      const n = season && notes?.[k]?.v != null ? notes[k] : null;
-      const c = season && (notes?.[k]?.closed || !isOpen(g.resort, d.date));
-      const r = season && !n && !c ? rateDay(g.top, g.base, i) : null;
-      const cm = Math.max(0, d.snow ?? 0);
-      const snow = cm >= 0.5 ? `<span class="nv-cm" style="background:${snowFill(Math.max(1, cm))};color:${snowInk(Math.max(1, cm))}">${num(cm, 0)} cm</span>` : '<span class="nv-dash">—</span>';
-      const p = Math.max(d.precip ?? 0, g.base?.days?.[i]?.precip ?? 0);
-      const line = p >= 1 ? lineOf(d) : null;
-      const cota = line != null ? `<span class="nv-mono${v && (v.kind === 'snowtop' || v.kind === 'rain') ? ' is-rain' : ''}">${thousands(line)} m</span>` : '<span class="nv-dash">—</span>';
-      const gust = d.gust != null ? `<span class="nv-mono${d.gust >= 60 ? ' nv-hi' : ''}">${Math.round(d.gust)}</span>` : '<span class="nv-dash">—</span>';
-      const lv = n?.v != null
-        ? `<span role="cell" class="nv-t7__lv"><b class="nv-t7__n nv-nota--${n.level}" title="${esc(n.label)}">${notaFmt(n.v)}</b></span>`
-        : c ? `<span role="cell" class="nv-t7__lv"><span class="nv-tdlv is-closed">${tx.tancada}</span></span>`
-        : r ? `<span role="cell" class="nv-t7__lv"><span class="nv-tdlv"><i class="nv-lv nv-lv--${LEVEL[r.level][1]} is-dot"></i>${LEVEL[r.level][0]}</span></span>` : season ? '<span role="cell" class="nv-t7__lv"></span>' : '';
-      rows.push(`<div class="nv-t7__r" role="row"><span role="cell" class="nv-t7__day">${v ? kindIcon(v.kind, 18) : ''}${dayShort(d.date)} ${parseDay(d.date).getUTCDate()}</span><span role="cell">${snow}</span><span role="cell">${cota}</span><span role="cell">${gust}</span>${lv}</div>`);
-    }
-    const H = tx.t7;
-    const head = `<div class="nv-t7__r nv-t7__h" role="row"><span role="columnheader">${H.dia}</span><span role="columnheader">${H.neu}</span><span role="columnheader">${H.cota}</span><span role="columnheader">${H.ratxes}</span>${season ? `<span role="columnheader" class="nv-t7__lv">${notes?.some((n) => n?.v != null) ? H.nota : H.diaEsqui}</span>` : ''}</div>`;
-    return `<div class="nv-card nv-t7${season ? '' : ' is-ns'}" role="table" aria-label="${H.aria}">${head}${rows.join('')}</div>`;
-  }
-
-  // Nota sota la taula: el primer dia que la cota de neu queda dins de l'estació o per sobre
-  function weekNote(g, today) {
-    const i0 = todayIdx(g.top.days, today);
-    for (let k = 0; k < 7; k++) {
-      const d = g.top.days[i0 + k];
-      if (!d) break;
-      const v = dayVerdict(g, i0 + k);
-      if (!v || v.line == null) continue;
-      const when = cap(dayWord(d.date, k));
-      if (v.kind === 'snowtop') return tx.wn.snowtop(when, thousands(v.line));
-      if (v.kind === 'rain' && v.line >= v.tAlt) return tx.wn.rain(when, thousands(v.line));
-    }
-    return '';
   }
 
   // Hora a hora d'un dia (de les 8 a les 18 h, cada 2 hores), a partir de /api/neu/<estació>
@@ -966,6 +582,9 @@ ${why.length ? `<span class="nv-hcard__why">${why.map(([ic, t]) => `<span>${ic}$
       [tx.hh.ratxesCim, hs.map((h) => cell(h.top.gust == null ? '—' : String(Math.round(h.top.gust)), (h.top.gust ?? 0) >= 55 ? 'nv-hi' : ''))],
       [tx.hh.boiraCim, hs.map((h) => cell(h.top.vis != null && h.top.vis < 1000 ? `<i class="nv-fog" title="${tx.hh.boira}"></i>` : h.top.vis != null && h.top.vis < 3000 ? `<i class="nv-fog is-light" title="${tx.hh.boirina}"></i>` : '', 'is-fog'))],
     ];
+    // Sense boira o sense neu en tot el dia, la fila no surt
+    if (!hs.some((h) => h.top.vis != null && h.top.vis < 3000)) rows.splice(6, 1);
+    if (!hs.some((h) => (h.top.snow ?? 0) > 0.05)) rows.splice(2, 1);
     const notes = [];
     const fogH = hs.filter((h) => h.top.vis != null && h.top.vis < 1000).map((h) => Number(h.t.slice(11, 13)));
     if (fogH.length) notes.push(`<p class="nv-note">${icon('fog', 18)}${tx.hh.fog(fogH.length === hs.length, fogH[0], fogH[fogH.length - 1] + 2)}</p>`);
@@ -993,47 +612,12 @@ ${why.length ? `<span class="nv-hcard__why">${why.map(([ic, t]) => `<span>${ic}$
     return bd <= 3 * 3600e3 ? best : null;
   }
 
-  // Les quatre xifres de la capçalera de la fitxa
-  // Neu: del sensor més proper si n'hi ha; si no, la prevista (mai "no hi ha dades"). wait: encara es carrega (…)
-  // depth (nota.js, depthToday): el gruix de l'estació, el mateix que fa servir la nota (el del sensor del costat o
-  // l'estimat amb els sensors de la zona i el model)
-  function factsHTML(g, { today, now = null, sensors = null, wait = true, depth = null }) {
-    const na = wait ? '…' : '—';
-    const i0 = g ? todayIdx(g.top.days, today) : 0;
-    const s = sensors?.[0];
-    const cm = (v) => `${num(v, 0)}<small> cm</small>`;
-    const box = (k, v, sub, cls = '', ic = '') => `<div class="nv-fact${cls ? ` ${cls}` : ''}"><p class="nv-fact__k">${k}</p><p class="nv-fact__v"><span>${v}</span>${ic}</p><p class="nv-fact__s">${sub || '&nbsp;'}</p></div>`;
-    const out = [];
-    const F = tx.f;
-    if (s?.d24 != null) out.push(box(F.nova24, cm(Math.max(0, s.d24)), tx.trio.mesuradaA(esc(s.name))));
-    else if (g) out.push(box(F.prevAvui, cm(cm0(g.top.days[i0]?.snow)), F.alCim));
-    else out.push(box(F.prevAvui, na, ''));
-    if (depth) {
-      const v = depth.src === 'estimat' ? Math.round(depth.cm / 5) * 5 : depth.cm;
-      out.push(box(F.gruixEst, cm(v), esc(tx.src.short(depthSource({ depth }))) + '.'));
-    }
-    else if (s) out.push(box(F.gruixEst, cm(s.now), F.estimSensor(esc(s.name), Math.round(s.km))));
-    else if (g) out.push(box(F.neu7, cm(snowSum(g.top.days, i0, 7)), tx.trio.previstaCim));
-    else out.push(box(F.neu7, na, ''));
-    const T = now?.top;
-    out.push(box(F.araCim, T?.temp != null ? `${num(T.temp, 0)}°` : na, T?.code != null ? wmoText(T.code).toLowerCase() : '', '', T?.temp != null ? codeIcon(T.code, 26) : ''));
-    out.push(box(F.ratxesCim, T?.gust != null ? `${Math.round(T.gust)}<small> km/h</small>` : na, T?.dir != null ? F.vent(dirFrom(T.dir)) : '', (T?.gust ?? 0) >= 60 ? 'is-warn' : ''));
-    return out.join('');
-  }
 
-  // Sensors de neu a prop d'una estació ('' si no n'hi ha: llavors la fitxa amaga la secció)
-  function sensorsHTML(sensors) {
-    if (!sensors?.length) return '';
-    return `<div class="nv-sens">${sensors
-      .map((s) => `<div class="nv-card nv-sen"><p class="nv-sen__n">${esc(s.name)}</p><p class="nv-sen__m">${tx.sen.meta(s.alt, Math.round(s.km))}</p><p class="nv-sen__v"><b>${num(s.now, 0)}</b> cm</p><p class="nv-sen__d${(s.d24 ?? 0) >= 1 ? ' is-up' : ''}">${s.d24 == null ? tx.card.gruixAra : s.d24 >= 1 ? `+${tx.sen.d24(num(s.d24, 0))}` : s.d24 <= -1 ? tx.sen.d24(num(s.d24, 0)) : tx.sen.igual}</p></div>`)
-      .join('')}</div>`;
-  }
-
-  const out = { thousands, de, aLes, snowFill, snowInk, depthFill, depthInk, SNOW_LEGEND, scaleHTML, LEVEL, pill, dayLabel, dayWord, dirFrom, icon, kindIcon, dayVerdict, codeIcon, allNotes, notaBadge, NOTA_LEGEND, partsHTML, groupsOf, todayIdx, snowSum, prevSnow, setMeasured, bestDay, bestDayNota, mostSnow, parte, preText, openingsHTML, distKm, nearSensors, usefulSensors, noSnowText, neuSentence, parteSignat, topHTML, pastSnow, measuredPick, mapItems, sensorItems, notaItems, pinHTML, resortFilter, rankHTML, listHTML, forecastCardsHTML, measuredCardHTML, profileSVG, dayLines, dayTitle, dayText, verdictHTML, weekStripHTML, LEVEL_LEGEND, trioHTML, snowChartSVG, chartLegendHTML, snowType, snowTypeHTML, weekTableHTML, weekNote, hoursOf, hoursDay, hoursHTML, nowHour, factsHTML, sensorsHTML };
+  const out = { thousands, de, aLes, snowFill, snowInk, depthFill, depthInk, scaleHTML, LEVEL, pill, dayLabel, dayWord, dirFrom, icon, dayVerdict, allNotes, notaBadge, NOTA_LEGEND, groupsOf, todayIdx, snowSum, prevSnow, setMeasured, bestDayNota, mostSnow, parte, preText, openingsHTML, distKm, nearSensors, usefulSensors, noSnowText, neuSentence, parteSignat, pastSnow, mapItems, sensorItems, notaItems, pinHTML, resortFilter, profileSVG, dayLines, dayTitle, dayText, snowType, hoursOf, hoursDay, hoursHTML, nowHour };
   cache.set(tx, out);
   return out;
 }
 
-export const { thousands, de, aLes, snowFill, snowInk, depthFill, depthInk, SNOW_LEGEND, scaleHTML, LEVEL, pill, dayLabel, dayWord, dirFrom, icon, kindIcon, dayVerdict, codeIcon, allNotes, notaBadge, NOTA_LEGEND, partsHTML, groupsOf, todayIdx, snowSum, prevSnow, setMeasured, bestDay, bestDayNota, mostSnow, parte, preText, openingsHTML, distKm, nearSensors, usefulSensors, noSnowText, neuSentence, parteSignat, topHTML, pastSnow, measuredPick, mapItems, sensorItems, notaItems, pinHTML, resortFilter, rankHTML, listHTML, forecastCardsHTML, measuredCardHTML, profileSVG, dayLines, dayTitle, dayText, verdictHTML, weekStripHTML, LEVEL_LEGEND, trioHTML, snowChartSVG, chartLegendHTML, snowType, snowTypeHTML, weekTableHTML, weekNote, hoursOf, hoursDay, hoursHTML, nowHour, factsHTML, sensorsHTML } = neuFor(CA);
+export const { thousands, de, aLes, snowFill, snowInk, depthFill, depthInk, scaleHTML, LEVEL, pill, dayLabel, dayWord, dirFrom, icon, dayVerdict, allNotes, notaBadge, NOTA_LEGEND, groupsOf, todayIdx, snowSum, prevSnow, setMeasured, bestDayNota, mostSnow, parte, preText, openingsHTML, distKm, nearSensors, usefulSensors, noSnowText, neuSentence, parteSignat, pastSnow, mapItems, sensorItems, notaItems, pinHTML, resortFilter, profileSVG, dayLines, dayTitle, dayText, snowType, hoursOf, hoursDay, hoursHTML, nowHour } = neuFor(CA);
 
 export { wmoText };

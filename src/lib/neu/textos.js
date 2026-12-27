@@ -75,6 +75,7 @@ export const CA = {
   accCadenes: (road) => `cadenes a la ${road}`,
   accTallada: (road) => `${road} tallada per la neu`,
   why: {
+    art: 'pistes amb neu artificial',
     closed: 'Tancada.',
     noSnow: 'Sense neu a terra.',
     almost: 'Gairebé sense neu.',
@@ -289,6 +290,25 @@ export const CA = {
     igual: 'igual que ahir',
   },
 
+  // ---- peces visuals (visual.js): les tres respostes, la setmana i el tauler
+  vs: {
+    hiHa: 'Neu a terra', estimat: 'natural, estimada', gens: 'Sense neu', art: 'Artificial', artS: 'gairebé sense neu natural', artC: 'Neu artificial',
+    caura: 'Nevarà', en3: (dw) => `en 3 dies, sobretot ${dw}`, noFins: 'No', fins: (dw) => `sense neu fins ${dw}`, no7: 'sense neu en 7 dies',
+    millor: 'Millor dia', capDia: 'Cap', capDiaS: 'cap dia arriba a un 6', nota: (v) => `nota ${v} de 10`, fora: 'Tancada',
+    onAvui: 'On anar avui', onDema: 'On anar demà', onMes: 'On nevarà més', d3: 'en 3 dies', onMillor: 'Millor dia',
+    peuSet: 'Neu nova i màxima al cim, ratxes a partir de 50 km/h i nota per esquiar de 0 a 10. A les pistes hi pot haver més neu, artificial.',
+    peuSetNo: 'Neu nova i màxima al cim, i ratxes a partir de 50 km/h.',
+    tria: 'Toca un dia', cim: 'Cim', baseL: 'Base', vent: 'Ratxes', cota: 'Cota de neu', neuT: 'Tipus de neu',
+    tauler: 'Els pròxims 7 dies, estació per estació', est: 'Estació',
+    tNota: 'Nota per esquiar', tNeu: 'Neu nova', ariaT: 'Què es mostra al tauler',
+    peuNota: 'Nota de 0 a 10: neu a terra, temps i accés. Toca un dia per ordenar-les. La neu a terra és la natural, estimada: a les pistes n’hi pot haver més, d’artificial.',
+    peuNeu: 'Centímetres de neu nova al cim cada dia. Toca un dia per ordenar-les.',
+    ordena: (dw) => `Ordena per ${dw}`, terra: (v) => `${v} cm a terra`,
+    per7: (n) => `Previsió de 7 dies ${n}`, fitxa: 'Hora a hora, carreteres i neu mesurada',
+    ultims5: 'Neu caiguda en 5 dies', mesurat: 'Gruix mesurat a prop', pistes: 'Pistes, webcams i allaus',
+    menor: 'menys de 3 cm',
+  },
+
   // ---- pàgines: la portada de Neu (NeuInici.astro)
   pg: {
     title: 'Meteocadí Neu: previsió de neu i esquí al Pirineu | Meteocadí',
@@ -345,12 +365,10 @@ export const CA = {
     legPrev: 'Neu prevista al cim',
     veureN: (n) => `Veure les ${n} estacions`,
     howT: 'Com es calcula la nota',
-    howHTML: '<p>La nota parteix de 10 i baixa amb cada cosa que va malament. Si una falla molt (sense neu, vent molt fort, pluja), la nota baixa molt encara que la resta vagi bé.</p><ul><li><b>Neu.</b> El gruix de neu i la neu nova dels tres dies abans. El gruix és el del sensor del Meteocat que hi ha al costat de l’estació o, si no n’hi ha, una mitjana dels sensors de la zona i del model. Baixa si hi ha plogut a sobre o si la neu és dura.</li><li><b>Temps per esquiar.</b> El vent a dalt, la nevada, la pluja, la boira, el sol, el fred i la calor del dia.</li><li><b>Accés.</b> La neu prevista a les carreteres i, per a avui, les incidències per neu o gel del Servei Català de Trànsit.</li></ul><p>Una estació no té nota fins al dia que obre. La nota encara no sap quines pistes són obertes: abans d’anar-hi, mira l’estat de pistes de l’estació.</p>',
+    howHTML: '<p>La nota parteix de 10 i baixa amb cada cosa que va malament. Si una falla molt (sense neu, vent molt fort, pluja), la nota baixa molt encara que la resta vagi bé.</p><ul><li><b>Neu.</b> El gruix de neu i la neu nova dels tres dies abans. El gruix és el del sensor del Meteocat que hi ha al costat de l’estació o, si no n’hi ha, una mitjana dels sensors de la zona i del model. Baixa si hi ha plogut a sobre o si la neu és dura. A les estacions obertes amb neu artificial compta com a mínim 25 cm, i amb només això no passen de regular.</li><li><b>Temps per esquiar.</b> El vent a dalt, la nevada, la pluja, la boira, el sol, el fred i la calor del dia.</li><li><b>Accés.</b> La neu prevista a les carreteres i, per a avui, les incidències per neu o gel del Servei Català de Trànsit.</li></ul><p>Una estació no té nota fins al dia que obre. La nota encara no sap quines pistes són obertes: abans d’anar-hi, mira l’estat de pistes de l’estació.</p>',
     kidsHref: '/neu-amb-nens',
     kidsT: 'Neu amb nens i trineus prop de Barcelona',
     kidsS: 'Set llocs per jugar amb la neu o anar amb raquetes sense pagar forfet, amb temperatura i carreteres en directe.',
-    spQ: "Tens un negoci de muntanya, lloguer d'esquí o allotjament?",
-    spLink: 'Patrocina Meteocadí Neu →',
   },
 
   // ---- pàgines: la fitxa d'una estació (NeuFitxa.astro)
@@ -386,7 +404,7 @@ export const CA = {
     estatS: 'Pistes i remuntadors oberts, gruix i qualitat de la neu',
     camsS: "A la web de l'estació",
     webS: 'Forfets, horaris i serveis',
-    estacioT: "L'estació",
+    estacioT: "Cotes, pistes i dades de l'estació",
     factsNote: "Xifres de la web oficial de l'estació; poden canviar d'una temporada a l'altra.",
     nearT: 'Estacions a prop',
   },
@@ -403,7 +421,7 @@ export const CA = {
     foot2: 'Previsió: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a>. Neu mesurada: Servei Meteorològic de Catalunya (XEMA), dades obertes de la Generalitat de Catalunya. Estat de pistes: la web de cada estació.',
     foot3: "Les previsions són orientatives. A la muntanya, cadascú n'assumeix el risc.",
     comparteix: 'Comparteix',
-    links: [['/', 'meteocadi.cat'], ['/neu-amb-nens', 'Neu amb nens'], ['/colabora', 'Patrocina'], ['/avis-legal', 'Avís legal'], ['/contacte', 'Contacte']],
+    links: [['/', 'meteocadi.cat'], ['/neu-amb-nens', 'Neu amb nens'], ['/avis-legal', 'Avís legal'], ['/contacte', 'Contacte']],
   },
 };
 
@@ -475,6 +493,7 @@ export const ES = {
   accCadenes: (road) => `cadenas en la ${road}`,
   accTallada: (road) => `${road} cortada por la nieve`,
   why: {
+    art: 'pistas con nieve artificial',
     closed: 'Cerrada.',
     noSnow: 'Sin nieve en el suelo.',
     almost: 'Casi sin nieve.',
@@ -679,6 +698,25 @@ export const ES = {
     igual: 'igual que ayer',
   },
 
+  // ---- peces visuals (visual.js)
+  vs: {
+    hiHa: 'Espesor', estimat: 'natural, estimado', gens: 'Sin nieve', art: 'Artificial', artS: 'casi sin nieve natural', artC: 'Nieve artificial',
+    caura: 'Va a nevar', en3: (dw) => `en 3 días, sobre todo ${elDw(dw)}`, noFins: 'No', fins: (dw) => `sin nieve hasta ${elDw(dw)}`, no7: 'sin nieve en 7 días',
+    millor: 'Mejor día', capDia: 'Ninguno', capDiaS: 'ningún día llega a un 6', nota: (v) => `nota ${v} sobre 10`, fora: 'Cerrada',
+    onAvui: 'Dónde ir hoy', onDema: 'Dónde ir mañana', onMes: 'Dónde nevará más', d3: 'en 3 días', onMillor: 'Mejor día',
+    peuSet: 'Nieve nueva y máxima en la cima, rachas a partir de 50 km/h y nota para esquiar de 0 a 10. En las pistas puede haber más nieve, artificial.',
+    peuSetNo: 'Nieve nueva y máxima en la cima, y rachas a partir de 50 km/h.',
+    tria: 'Toca un día', cim: 'Cima', baseL: 'Base', vent: 'Rachas', cota: 'Cota de nieve', neuT: 'Tipo de nieve',
+    tauler: 'Los próximos 7 días, estación por estación', est: 'Estación',
+    tNota: 'Nota para esquiar', tNeu: 'Nieve nueva', ariaT: 'Qué se muestra en el tablero',
+    peuNota: 'Nota de 0 a 10: nieve en el suelo, tiempo y acceso. Toca un día para ordenarlas. La nieve en el suelo es la natural, estimada: en las pistas puede haber más, artificial.',
+    peuNeu: 'Centímetros de nieve nueva en la cima cada día. Toca un día para ordenarlas.',
+    ordena: (dw) => `Ordenar por ${elDw(dw)}`, terra: (v) => `${v} cm en el suelo`,
+    per7: (n) => `Previsión de 7 días ${n}`, fitxa: 'Hora a hora, carreteras y nieve medida',
+    ultims5: 'Nieve caída en 5 días', mesurat: 'Espesor medido cerca', pistes: 'Pistas, webcams y aludes',
+    menor: 'menos de 3 cm',
+  },
+
   pg: {
     // El títol de sempre de /es/esqui (ja indexat)
     title: 'Nieve y esquí en el Pirineo: previsión en Baqueira, La Molina, Grandvalira y más | Meteocadí',
@@ -735,12 +773,10 @@ export const ES = {
     legPrev: 'Nieve prevista en la cima',
     veureN: (n) => `Ver las ${n} estaciones`,
     howT: 'Cómo se calcula la nota',
-    howHTML: '<p>La nota parte de 10 y baja con cada cosa que va mal. Si una falla mucho (sin nieve, viento muy fuerte, lluvia), la nota baja mucho aunque el resto vaya bien.</p><ul><li><b>Nieve.</b> El espesor de nieve y la nieve nueva de los tres días anteriores. El espesor es el del sensor del Meteocat que hay al lado de la estación o, si no lo hay, una media de los sensores de la zona y del modelo. Baja si ha llovido encima o si la nieve está dura.</li><li><b>Tiempo para esquiar.</b> El viento arriba, la nevada, la lluvia, la niebla, el sol, el frío y el calor del día.</li><li><b>Acceso.</b> La nieve prevista en las carreteras y, para hoy, las incidencias por nieve o hielo del Servei Català de Trànsit.</li></ul><p>Una estación no tiene nota hasta el día que abre. La nota todavía no sabe qué pistas están abiertas: antes de ir, mira el estado de pistas de la estación.</p>',
+    howHTML: '<p>La nota parte de 10 y baja con cada cosa que va mal. Si una falla mucho (sin nieve, viento muy fuerte, lluvia), la nota baja mucho aunque el resto vaya bien.</p><ul><li><b>Nieve.</b> El espesor de nieve y la nieve nueva de los tres días anteriores. El espesor es el del sensor del Meteocat que hay al lado de la estación o, si no lo hay, una media de los sensores de la zona y del modelo. Baja si ha llovido encima o si la nieve está dura. En las estaciones abiertas con nieve artificial cuenta como mínimo 25 cm, y solo con eso no pasan de regular.</li><li><b>Tiempo para esquiar.</b> El viento arriba, la nevada, la lluvia, la niebla, el sol, el frío y el calor del día.</li><li><b>Acceso.</b> La nieve prevista en las carreteras y, para hoy, las incidencias por nieve o hielo del Servei Català de Trànsit.</li></ul><p>Una estación no tiene nota hasta el día que abre. La nota todavía no sabe qué pistas están abiertas: antes de ir, mira el estado de pistas de la estación.</p>',
     kidsHref: '/es/nieve-con-ninos',
     kidsT: 'Nieve con niños y trineos cerca de Barcelona',
     kidsS: 'Siete lugares para jugar con la nieve o salir con raquetas sin pagar forfait, con temperatura y carreteras en directo.',
-    spQ: '¿Tienes un negocio de montaña, un alquiler de esquí o un alojamiento?',
-    spLink: 'Patrocina Meteocadí Neu (en catalán) →',
   },
 
   fx: {
@@ -775,7 +811,7 @@ export const ES = {
     estatS: 'Pistas y remontes abiertos, espesor y calidad de la nieve',
     camsS: 'En la web de la estación',
     webS: 'Forfaits, horarios y servicios',
-    estacioT: 'La estación',
+    estacioT: 'Cotas, pistas y datos de la estación',
     factsNote: 'Cifras de la web oficial de la estación; pueden cambiar de una temporada a otra.',
     nearT: 'Estaciones cercanas',
   },
@@ -791,7 +827,7 @@ export const ES = {
     foot2: 'Previsión: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a>. Nieve medida: Servei Meteorològic de Catalunya (XEMA), datos abiertos de la Generalitat de Catalunya. Estado de pistas: la web de cada estación.',
     foot3: 'Las previsiones son orientativas. En la montaña, cada uno asume su propio riesgo.',
     comparteix: 'Compartir',
-    links: [['/', 'meteocadi.cat'], ['/es/nieve-con-ninos', 'Nieve con niños'], ['/colabora', 'Patrocina'], ['/avis-legal', 'Aviso legal'], ['/contacte', 'Contacto']],
+    links: [['/', 'meteocadi.cat'], ['/es/nieve-con-ninos', 'Nieve con niños'], ['/avis-legal', 'Aviso legal'], ['/contacte', 'Contacto']],
   },
 };
 

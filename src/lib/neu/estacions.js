@@ -31,7 +31,7 @@ const CURT = {
   'vall-de-nuria': 'Núria', 'espot-esqui': 'Espot', 'baqueira-beret': 'Baqueira', 'ordino-arcalis': 'Arcalís',
 };
 
-export const NEU = PLACES.filter((p) => p.ski && !FORA.has(p.slug))
+const TOTES = PLACES.filter((p) => p.ski)
   .map((p) => {
     const reg = REGION_BY_SLUG[p.region];
     const pts = p.points ?? [];
@@ -70,7 +70,11 @@ export const NEU = PLACES.filter((p) => p.ski && !FORA.has(p.slug))
   .filter((r) => r.points.length === 2)
   .sort((a, b) => ORDRE.indexOf(a.region) - ORDRE.indexOf(b.region) || a.name.localeCompare(b.name, 'ca'));
 
+export const NEU = TOTES.filter((r) => !FORA.has(r.slug));
 export const NEU_BY_SLUG = Object.fromEntries(NEU.map((r) => [r.slug, r]));
+// Amb Rasos de Peguera: la previsió de neu surt a la seva pàgina ("El temps a Rasos de Peguera"), sense nota ni fitxa
+export const NEU_PREVISIO = TOTES;
+export const NEU_PLACE = Object.fromEntries(TOTES.map((r) => [r.slug, r]));
 
 // El que necessita el navegador per pintar les llistes, el mapa i les fitxes
 export const lleugera = (r) => ({

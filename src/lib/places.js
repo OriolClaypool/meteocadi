@@ -301,10 +301,13 @@ const CADI_PLACES = [
 // Zona de cada lloc del Cadí (la de places-pirineu.js ja hi va escrita). zona 'cadi': la zona de la xarxa,
 // la que surt al peu, a /muntanya i al cap de setmana.
 const REGION_OF = { 'la-molina': 'cerdanya', masella: 'cerdanya', 'port-del-comte': 'solsones', 'tuixent-la-vansa': 'alt-urgell' };
-// Pistes d'esquí fora del web públic des del 12/12/2026 (l'Oriol ho ha aturat tot el que és de neu i esquí).
-// PISTES_PUBLIQUES = true ho torna a posar: les pàgines de les estacions d'esquí, els enllaços i /neu
-// (aquestes últimes, a més, cal treure el _ del nom a src/pages i les redireccions de vercel.json).
-export const PISTES_PUBLIQUES = false;
+// Pistes d'esquí i Meteocadí Neu, públiques una altra vegada des del 27/12/2026 (van estar retirades del 12 al 27 de
+// desembre). PISTES_PUBLIQUES = false les torna a treure: les pàgines de les estacions, els enllaços i /neu (aquestes
+// últimes, a més, cal posar-hi un _ al nom a src/pages i les redireccions a vercel.json).
+export const PISTES_PUBLIQUES = true;
+// La portada no enllaça la neu: l'Oriol va demanar que no canviés d'aspecte (27/12/2026). true hi torna a posar la
+// franja de dalt (SkiHome), el botó Esquí de la capçalera, els enllaços del peu i les pistes de la previsió ràpida.
+export const NEU_A_PORTADA = false;
 // Tots els llocs, també les estacions d'esquí (Meteocadí Neu i l'estudi en tiren)
 export const ALL_PLACES = [
   ...CADI_PLACES.map((p) => ({ ...p, region: REGION_OF[p.slug] ?? 'bergueda', zona: 'cadi' })),
@@ -348,7 +351,7 @@ export const FORECAST_CHIPS = ['baga', 'gosol', 'saldes', 'coll-de-pal', 'la-pob
 export const FORECAST_CHIPS_WINTER = ['la-molina', 'masella', 'puigcerda', 'port-del-comte', 'baga'];
 export function forecastChips(iso) {
   const m = Number(iso.slice(5, 7));
-  const list = PISTES_PUBLIQUES && (m >= 11 || m <= 4) ? FORECAST_CHIPS_WINTER : FORECAST_CHIPS;
+  const list = PISTES_PUBLIQUES && NEU_A_PORTADA && (m >= 11 || m <= 4) ? FORECAST_CHIPS_WINTER : FORECAST_CHIPS;
   return list.filter((s) => PLACE_BY_SLUG[s]);
 }
 

@@ -1,14 +1,18 @@
 ---
-import { CADI as PLACES } from '../lib/places.js';
+import { CADI, isSkiPlace, PISTES_PUBLIQUES, NEU_A_PORTADA } from '../lib/places.js';
 import { REGIONS, localizeRegion } from '../lib/regions.js';
 import { PLACES_ES } from '../lib/places-es.js';
 import { modelsReady } from '../lib/models.js';
 interface Props { lang?: 'ca' | 'es' }
 const { lang = 'ca' } = Astro.props;
 const es = lang === 'es';
+// La portada, sense els enllaços de neu (NEU_A_PORTADA, places.js)
+const neu = PISTES_PUBLIQUES && (NEU_A_PORTADA || !['', '/index'].includes(Astro.url.pathname.replace(/\.html$|\/$/, '')));
+const PLACES = neu ? CADI : CADI.filter((p) => !isSkiPlace(p));
 const SITE_ES = [
   ['/estacions', 'Estaciones'],
   ['/es/montana', 'Condiciones en la montaña'],
+  ...(neu ? [['/es/esqui', 'Nieve y esquí'], ['/es/nieve-con-ninos', 'Nieve con niños']] : []),
   ['/mapa', 'Mapa en directo'],
   ['/radar', 'Radar de lluvia'],
   ['/historial', 'Historial y récords'],
@@ -20,6 +24,7 @@ const SITE_ES = [
 const SITE_CA = [
   ['/estacions', 'Estacions'],
   ['/muntanya', 'Condicions a la muntanya'],
+  ...(neu ? [['/neu', 'Neu i esquí'], ['/neu-amb-nens', 'Neu amb nens i trineus']] : []),
   ['/mapa', 'Mapa en directe'],
   ['/mapa/3d', 'El Cadí-Moixeró en 3D'],
   ['/mapa/catalunya', 'Mapa de Catalunya'],

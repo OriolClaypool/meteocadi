@@ -18,7 +18,7 @@
 // Com que es multiplica, quan una cosa falla molt (sense neu, vent molt fort, pluja) la nota baixa molt encara que la
 // resta vagi bé, i mai és més alta que la pitjor de les parts.
 import { rateDay } from '../ski.js';
-import { isOpen, temporadaFor } from './temporada.js';
+import { isOpen, temporadaFor, teArtificial, GRUIX_ART } from './temporada.js';
 import { CA } from './textos.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -189,7 +189,9 @@ export function notaFor(tx) {
     if (rainOnSnow(g, i)) q = 'pluja';
     else if (fresh < 5 && (T.min ?? 0) <= -3 && ((g.base?.days?.[i - 1]?.max ?? 0) >= 8 || rainTop(g.top.days[i - 1]))) q = 'dura';
     else if (fresh >= 10 && (T.max ?? 0) <= -2) q = 'pols';
-    const neu = cm == null ? null : fNeu(cm, fresh, q, fons);
+    // Pistes amb neu artificial (temporada.js): com a mínim, el gruix d'una pista mantinguda
+    const art = cm != null && cm < GRUIX_ART && teArtificial(g.resort.slug, T.date);
+    const neu = cm == null ? null : fNeu(art ? GRUIX_ART : cm, art ? 0 : fresh, q, fons);
     // Accés: neu a la carretera (la prevista a la base) i, avui, les incidències de l'SCT. A Núria s'hi puja amb el
     // cremallera: la neu a la carretera no hi compta.
     const road = g.resort.tren ? 0 : Math.max(0, B.snow ?? 0) + 0.5 * Math.max(0, g.base?.days?.[i - 1]?.snow ?? 0);
@@ -202,9 +204,9 @@ export function notaFor(tx) {
     const f = { neu, temps, acces: acc.f, pistes: fp };
     const v = neu == null ? null : r1(10 * neu * temps * acc.f * (fp ?? 1));
     const closed = fp === 0;
-    const bare = cm != null && cm < 3 && fresh < 3;
+    const bare = !art && cm != null && cm < 3 && fresh < 3;
     const level = v == null ? null : closed || bare ? 0 : notaLevel(v);
-    const n = { v, level, label: closed ? tx.tancada : NOTA_LABEL[level] ?? '', f, cm, fresh, q, depth, rate: r, acc, pistes, date: T.date, fons };
+    const n = { v, level, label: closed ? tx.tancada : NOTA_LABEL[level] ?? '', f, cm, art, fresh, q, depth, rate: r, acc, pistes, date: T.date, fons };
     n.why = whyText(n);
     return n;
   }
@@ -248,7 +250,7 @@ export function notaFor(tx) {
     const fresh = Math.round(n.fresh);
     // Sense base de neu, la resta no compta. Si n'ha caigut més de la que queda, es diu així (abans deia "només 19 cm
     // de nova" amb 5 cm a terra); les frases no tenen temps verbal perquè també valen per als dies que vénen.
-    if (n.cm != null && n.cm < 10) {
+    if (n.cm != null && n.cm < 10 && !n.art) {
       if (fresh < 5) return n.cm < 3 ? tx.why.noSnow : tx.why.almost;
       if (n.cm < 3) return tx.why.almostGone(fresh);
       if (fresh > n.cm + 2) return tx.why.almostLeft(fresh, depthTxt(n));
@@ -258,7 +260,8 @@ export function notaFor(tx) {
     const nova = tx.why.nova(n.q === 'pols');
     const tot = allNew(n);
     if (n.cm != null) {
-      if (n.cm < 25) bad.push(tx.why.little(depthTxt(n)));
+      if (n.art) good.push(tx.why.art);
+      else if (n.cm < 25) bad.push(tx.why.little(depthTxt(n)));
       else good.push(tot ? tx.why.depthNew(depthTxt(n), nova) : tx.why.depth(depthTxt(n)));
     }
     // La neu nova: "20 cm de nova" després del gruix; sola, "20 cm de neu nova"; amb fred, "de pols"
