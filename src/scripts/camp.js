@@ -27,8 +27,9 @@ export { ramp, fieldColor };
 // log: s'interpola log(1 + valor) (l'escala de la pluja és gairebé logarítmica); step: colors per classes, sense degradat
 export const FIELD = {
   t: { stops: TSTOP, alpha: 0.66, dem: true },
-  // Variació en 24 hores: s'interpola tal com és, sense l'altitud (la diferència ja en treu l'efecte)
-  dt: { stops: DSTOP, alpha: 0.8 },
+  // Variació en 24 hores: s'interpola tal com és, sense l'altitud (la diferència ja en treu l'efecte). flat: la classe
+  // neutra (de −1 a +1) va d'un sol color, sense acostar-se al taronja de la següent
+  dt: { stops: DSTOP, alpha: 0.94, step: true, flat: -1 },
   tmax: { stops: TSTOP, alpha: 0.66, dem: true },
   tmin: { stops: TSTOP, alpha: 0.66, dem: true },
   rain: { stops: RSTOP, alpha: 0.94, min: 0.1, maxKm: 35, log: true, step: true },
@@ -403,7 +404,7 @@ export function paintClasses(G0, cfg, mask, maskHi, alpha, { relief = null, at =
         while (s > 0 && v < T[s]) s--;
         while (s < n - 1 && T[s] < tMin) s++;
         const c = stops[s], e = stops[Math.min(n - 1, s + 1)];
-        const f = s < n - 1 ? Math.max(0, Math.min(1, (v - T[s]) / (T[s + 1] - T[s]))) * MIX : 0;
+        const f = s < n - 1 && c[0] !== cfg.flat ? Math.max(0, Math.min(1, (v - T[s]) / (T[s + 1] - T[s]))) * MIX : 0;
         let cr = c[1] + (e[1] - c[1]) * f, cg = c[2] + (e[2] - c[2]) * f, cb = c[3] + (e[3] - c[3]) * f;
         const dist = Math.min(Math.abs(v - T[s]), s < n - 1 ? Math.abs(T[s + 1] - v) : Infinity) / g;
         // Si la franja fa pocs píxels d'ample (pendents forts: neu, vores del radar) no hi ha línia, que ho enfosquiria tot

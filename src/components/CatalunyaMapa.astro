@@ -157,7 +157,7 @@ const RADAR_DAYS = radarDays();
   import { FB, FIELD, HI, computeField, comarquesMask, loadRelief, toCanvas, fieldColor, lowSun } from '../scripts/camp.js';
   import { computeSnow, loadDemNeu, oddSensors } from '../scripts/camp-neu.js';
   import { loadHours, variacio24 } from '../scripts/variacio.js';
-  import { rainClasses, snowClasses } from '../lib/escales.js';
+  import { SCALES, rainClasses, snowClasses } from '../lib/escales.js';
   import { createFlux } from '../scripts/vent-flux.js';
   import { radarToday, radar24h, radarDays } from '../scripts/pluja-radar.js';
   import { noSave } from '../scripts/sense-desar.js';
@@ -176,7 +176,7 @@ const RADAR_DAYS = radarDays();
   // title: títol de la imatge per a xarxes (segona part en color); unit: unitat a la llegenda de la imatge
   const VARS = [
     { key: 't', label: 'Temperatura', legend: 'Temperatura ara (°C)', title: ['Temperatura', 'ara a Catalunya'], accent: '#c2410c', unit: 'Temperatura (°C)', fmt: (v: number) => num(v), color: fc('t'), steps: [-5, 0, 5, 10, 15, 20, 25, 30, 35], two: true },
-    { key: 'dt', label: 'Variació 24 h', legend: 'Variació en 24 h (°C)', title: ['Variació de temperatura', 'en 24 hores'], accent: '#b91c1c', unit: 'Variació en 24 h (°C)', fmt: (v: number) => signed(v), color: fc('dt'), steps: [-15, -10, -6, -3, 0, 3, 6, 10, 15], two: true, diff: true },
+    { key: 'dt', label: 'Variació 24 h', legend: 'Variació en 24 h (°C)', title: ['Variació de temperatura', 'en 24 hores'], accent: '#b91c1c', unit: 'Variació en 24 h (°C)', fmt: (v: number) => signed(v), color: fc('dt'), steps: SCALES.dt.stops.map((s) => s[0]), two: true, diff: true },
     { key: 'tmax', label: 'Màxima', legend: "Màxima d'avui (°C)", noun: 'Màxima', u: '°C', t1: 'Temperatura màxima', title: ['Temperatura màxima', "d'avui a Catalunya"], accent: '#c2410c', unit: 'Màxima (°C)', fmt: (v: number) => num(v), color: fc('tmax'), steps: [0, 5, 10, 15, 20, 25, 30, 35], two: true, today: true },
     { key: 'tmin', label: 'Mínima', legend: "Mínima d'avui (°C)", noun: 'Mínima', u: '°C', t1: 'Temperatura mínima', title: ['Temperatura mínima', "d'avui a Catalunya"], accent: '#0369a1', unit: 'Mínima (°C)', fmt: (v: number) => num(v), color: fc('tmin'), steps: [-10, -5, 0, 5, 10, 15, 20, 25], two: true, low: true, today: true },
     { key: 'rain', label: 'Pluja', legend: "Pluja d'avui (mm)", noun: 'Pluja', u: 'mm', t1: 'Pluja', title: ["Pluja d'avui", 'a Catalunya'], accent: '#1d4ed8', unit: 'Pluja (mm)', fmt: (v: number) => num(v), color: (v: number) => (v < rainScale.floor ? '#e2e8f0' : fieldColor('rain', v)), steps: [], today: true },
@@ -630,8 +630,8 @@ const RADAR_DAYS = radarDays();
   // Pluja: les classes de 300 i 400 mm només surten a la llegenda quan hi ha acumulats tan grans (diversos dies)
   // Pluja: classes segons el valor més alt (rainClasses: amb acumulats grans, menys classes de baix i més de dalt)
   const stepsOf = (v: any) => (v.key === 'rain' ? rainScale.steps : v.snow ? snowClasses(v.key, Math.max(0, ...stations.map((s) => val(s) ?? 0))) : v.steps);
-  // Números de la llegenda: a la variació, amb signe
-  const stepLabel = (v: any, s: number) => (v.diff ? signed : num)(s, s % 1 ? 1 : 0);
+  // Números de la llegenda: a la variació, amb signe (i sense número a la vora de la primera franja, que no té límit)
+  const stepLabel = (v: any, s: number) => v.diff && s === v.steps[0] ? '' : (v.diff ? signed : num)(s, s % 1 ? 1 : 0);
   const isStep = (v: any) => !!(FIELD as any)[v.key]?.step;
   function legend() {
     const el = document.getElementById('cmLegend');

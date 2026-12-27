@@ -525,7 +525,9 @@ function drawScale(ctx, variable, x0, x1, y, { sw = 22, fs = 17, cs = 16, gap = 
   spaced(ctx, `ESCALA DE COLORS DEL MAPA (${UNIT_OF[variable]})`, x0, y + cs / 2, cs * 0.11);
   const top = y + cs + 8;
   font(ctx, 'mono', fs);
-  const label = (v) => (isVar(variable) ? signed : num)(v, Number.isInteger(v) ? 0 : 1);
+  // Variació: el número va a la vora on comença la seva franja, com al mapa (la primera no en té)
+  const edge = isVar(variable);
+  const label = (v) => (edge && v === stops[0][0] ? '' : (edge ? signed : num)(v, Number.isInteger(v) ? 0 : 1));
   const widest = Math.max(...stops.map(([v]) => ctx.measureText(label(v)).width));
   const every = widest + 6 > w + gap ? 2 : 1;
   stops.forEach(([v, r, g, b], i) => {
@@ -537,7 +539,7 @@ function drawScale(ctx, variable, x0, x1, y, { sw = 22, fs = 17, cs = 16, gap = 
     if (i % every) return;
     ctx.fillStyle = L.mut;
     ctx.textAlign = 'center';
-    ctx.fillText(label(v), x + w / 2, top + sw + fs * 0.85);
+    ctx.fillText(label(v), edge ? x - gap / 2 : x + w / 2, top + sw + fs * 0.85);
     ctx.textAlign = 'left';
   });
   return top + sw + fs * 1.4 - y;

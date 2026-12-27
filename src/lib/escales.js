@@ -40,14 +40,15 @@ export function snowClasses(key, max) {
   return all.slice(0, i < 0 ? all.length : Math.max(6, i + 1));
 }
 
-// Variació de temperatura en 24 hores (°C): divergent, blau si ha baixat, vermell si ha pujat i gairebé blanc al zero.
-// Simètrica, perquè la mateixa variació cap amunt o cap avall es vegi igual de forta.
-export const DSTOP = [[-15, 30, 27, 120], [-10, 29, 78, 216], [-6, 59, 130, 246], [-3, 147, 197, 253], [-1, 214, 232, 252], [0, 246, 246, 244],
-  [1, 253, 226, 215], [3, 252, 165, 140], [6, 239, 83, 60], [10, 200, 25, 30], [15, 120, 10, 30]];
+// Variació de temperatura en 24 hores (°C): divergent i per classes, amb les vores ben marcades (Oriol, 27/12/2026: en
+// degradat es veia "muy difuso"). Blau si ha baixat, del cel al lila; taronja i vermell si ha pujat; gairebé blanc entre
+// −1 i +1. Els límits són simètrics; el primer valor és el de tot el que baixa més de 15 °C.
+export const DSTOP = [[-20, 74, 10, 120], [-15, 30, 27, 140], [-10, 20, 75, 215], [-6, 30, 145, 250], [-3, 135, 205, 255], [-1, 245, 245, 242],
+  [1, 255, 212, 135], [3, 255, 148, 55], [6, 238, 66, 32], [10, 192, 12, 30], [15, 105, 0, 35]];
 
 // stops i si la variable va per classes (step) o en degradat
 export const SCALES = {
-  t: { stops: TSTOP }, dt: { stops: DSTOP }, tmax: { stops: TSTOP }, tmin: { stops: TSTOP },
+  t: { stops: TSTOP }, dt: { stops: DSTOP, step: true }, tmax: { stops: TSTOP }, tmin: { stops: TSTOP },
   rain: { stops: RSTOP, step: true },
   gust: { stops: WSTOP }, wind: { stops: WSTOP },
   hr: { stops: HSTOP },
