@@ -1,0 +1,20 @@
+---
+// Previsió per hores i a 7 dies d'un lloc (PlacePage): als pobles va just després de les dades en directe; als llocs
+// de muntanya, després de la taula per altituds.
+import Forecast from './Forecast.astro';
+import { fmtAlt } from '../lib/stations.js';
+interface Props { p: any; lang?: 'ca' | 'es' }
+const { p, lang = 'ca' } = Astro.props;
+const es = lang === 'es';
+---
+<section class="sec sec--pale" id="previsio">
+  <div class="wrap">
+    <Forecast
+      bake
+      place={{ name: p.name, lat: p.lat, lng: p.lng, alt: p.alt }}
+      lang={lang}
+      title={`${es ? 'Previsión' : 'Previsió'} ${p.a}`}
+      sub={es ? `Temperatura, lluvia y viento por horas las próximas 48 horas y por días toda la semana, para ${fmtAlt(p.alt)} de altitud.` : `Temperatura, pluja i vent per hores les pròximes 48 hores i per dies tota la setmana, per a ${fmtAlt(p.alt)} d'altitud.`}
+    />
+  </div>
+</section>

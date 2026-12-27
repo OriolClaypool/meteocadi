@@ -3,7 +3,7 @@
 // Les dades es carreguen al navegador des de /api/xema i /api/ara; els límits comarcals, des de /api/comarques.
 // Període: avui (des de mitjanit), les darreres 24 hores (/api/xema/24h), un dia anterior (/api/xema/AAAA-MM-DD, i les
 // nostres estacions de l'arxiu diari, /estudi-dades.json) o diversos dies, fins a 31 (/api/xema/AAAA-MM-DD..AAAA-MM-DD,
-// amb l'arxiu i, si inclou avui, /api/ara). Es pot enllaçar amb #24h, #AAAA-MM-DD o #AAAA-MM-DD..AAAA-MM-DD.
+// amb l'arxiu i, si inclou avui, /api/ara). Es pot enllaçar amb #24h, #neu, #AAAA-MM-DD o #AAAA-MM-DD..AAAA-MM-DD.
 // Dues versions: la pública (/mapa/catalunya), només per consultar, amb marca d'aigua i sense desar la imatge,
 // i la interna (/estudi/mapa, internal), que exposa l'estat del mapa perquè la pàgina en faci les imatges per a xarxes
 // i té un període més, "Última hora" (#1h): la pluja de l'última hora amb la forma del radar del Meteocat
@@ -880,6 +880,8 @@ const RADAR_DAYS = radarDays();
     else if (h === '1h' && INTERNAL) setPeriod({ kind: '1h' }, false);
     else if (isDate(h) && h <= yesterday()) setPeriod({ kind: 'day', date: h }, false);
     else if (r) setPeriod(r, false);
+    // #neu: el gruix de neu (hi porten les adreces antigues de /neu); fora de temporada, la temperatura de sempre
+    else if (h === 'neu') varBtns.get(VARS.find((v) => v.key === 'snow'))?.click();
   }
 
   // ---------------------------------------------------------------- versió pública: marca d'aigua, sense desar la imatge

@@ -87,7 +87,7 @@ const VARS = [
 
   <section class="sec sec--pale">
     <div class="wrap">
-      <Forecast place={{ name: s.name.split(' - ')[0], lat: s.lat, lng: s.lng, alt: s.alt }} title={`Previsió a ${s.name.split(' - ')[0]}`} sub={`Calculada per a l'altitud de l'estació (${fmtAlt(s.alt)}).`} />
+      <Forecast bake place={{ name: s.name.split(' - ')[0], lat: s.lat, lng: s.lng, alt: s.alt }} title={`Previsió a ${s.name.split(' - ')[0]}`} sub={`Calculada per a l'altitud de l'estació (${fmtAlt(s.alt)}).`} />
     </div>
   </section>
 

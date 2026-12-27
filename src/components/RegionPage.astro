@@ -4,6 +4,7 @@
 import Base from '../layouts/Base.astro';
 import Forecast from './Forecast.astro';
 import RoadStatus from './RoadStatus.astro';
+import PopularPlaces from './PopularPlaces.astro';
 import { placesIn } from '../lib/places.js';
 import { REGIONS, REGION_BY_SLUG, localizeRegion, deA } from '../lib/regions.js';
 import { localize, esPath, caPath } from '../lib/places-es.js';
@@ -101,7 +102,7 @@ const tabData = ordered.map((p) => ({ s: p.slug, lat: p.lat, lng: p.lng, alt: p.
   {chips.length > 0 && (
     <section class="sec">
       <div class="wrap">
-        <Forecast chips={chips} lang={lang} title={es ? 'Las próximas 48 horas' : 'Les pròximes 48 hores'} sub={es ? 'Previsión cada tres horas para la altitud de cada pueblo.' : 'Previsió cada tres hores per a l\'altitud de cada poble.'} />
+        <Forecast bake chips={chips} lang={lang} title={es ? 'Las próximas 48 horas' : 'Les pròximes 48 hores'} sub={es ? 'Previsión cada tres horas para la altitud de cada pueblo.' : 'Previsió cada tres hores per a l\'altitud de cada poble.'} />
       </div>
     </section>
   )}
@@ -162,6 +163,7 @@ const tabData = ordered.map((p) => ({ s: p.slug, lat: p.lat, lng: p.lng, alt: p.
       <div style="display:flex;flex-wrap:wrap;gap:8px 18px;font-weight:600;">
         {others.map((x) => <a href={`${base}${x.slug}`}>{es ? 'El tiempo' : 'El temps'} {x.a}</a>)}
       </div>
+      <PopularPlaces lang={lang} />
     </div>
   </section>
 </Base>

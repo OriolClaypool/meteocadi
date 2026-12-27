@@ -39,8 +39,8 @@ const TY0 = 252, TY1 = 102, BASE = 334;
 const INK = '#10233b', INK2 = '#44556b', MUTED = '#56667a', LINE = '#e3e9f0', BLUE = '#22477a';
 const ARROW = 'M0 -8 L5.5 6 L0 3 L-5.5 6 Z';
 
-export function meteogramSVG(j) {
-  const lang = pageLang();
+// baked: dibuix fet al build (la primera etiqueta és el dia, no «Ara», perquè pot tenir unes hores)
+export function meteogramSVG(j, { lang = pageLang(), baked = false } = {}) {
   const L = t(lang);
   const h = j.hourly;
   let s = h.time.indexOf(nowKey());
@@ -81,7 +81,7 @@ export function meteogramSVG(j) {
   const dayLabel = (i, first) => {
     const iso = h.time[i].slice(0, 10);
     const d = parseDay(iso).getUTCDate();
-    return first ? L.now : `${cap(dayName(iso, lang))} ${d}`;
+    return first && !baked ? L.now : `${cap(dayName(iso, lang))} ${d}`;
   };
   o.push(`<text x="${X0 + 8}" y="16" font-size="15" font-weight="700" fill="${INK}">${dayLabel(idx[0], true)}</text>`);
   idx.forEach((i, k) => {
@@ -130,8 +130,7 @@ export function meteogramSVG(j) {
   return o.join('');
 }
 
-export function daysHTML(j, n = 7) {
-  const lang = pageLang();
+export function daysHTML(j, n = 7, lang = pageLang()) {
   const L = t(lang);
   const d = j.daily;
   return d.time
@@ -151,15 +150,17 @@ export function mountForecast(root) {
   const L = t(pageLang());
   const mg = root.querySelector('[data-mg]');
   const days = root.querySelector('[data-days]');
+  // Amb la previsió del build a la pàgina, es queda fins que arriba la nova (o si la nova falla)
+  let baked = root.hasAttribute('data-baked');
   const run = (place) => {
-    if (mg) mg.innerHTML = `<div class="mg-empty">${L.loadingFc}</div>`;
+    if (mg && !baked) mg.innerHTML = `<div class="mg-empty">${L.loadingFc}</div>`;
     fetchForecast(place)
       .then((j) => {
         if (mg) mg.innerHTML = meteogramSVG(j) || `<div class="mg-empty">${L.fcNone}</div>`;
         if (days) days.innerHTML = daysHTML(j);
       })
       .catch(() => {
-        if (mg) mg.innerHTML = `<div class="mg-empty">${L.fcError}</div>`;
+        if (mg && !baked) mg.innerHTML = `<div class="mg-empty">${L.fcError}</div>`;
       });
   };
   const chips = root.querySelectorAll('[data-place]');
@@ -168,6 +169,7 @@ export function mountForecast(root) {
       chips.forEach((x) => x.setAttribute('aria-pressed', String(x === c)));
       const p = JSON.parse(c.dataset.place);
       const lab = root.querySelector('[data-place-name]');
+      baked = false;
       if (lab) lab.textContent = `${p.name} (${String(p.alt).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} m)`;
       run(p);
     }),

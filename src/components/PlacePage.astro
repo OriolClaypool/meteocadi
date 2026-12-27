@@ -5,10 +5,11 @@
 import Base from '../layouts/Base.astro';
 import StationTable from './StationTable.astro';
 import NearbyXema from './NearbyXema.astro';
-import Forecast from './Forecast.astro';
 import MountainNotice from './MountainNotice.astro';
 import MountainForecast from './MountainForecast.astro';
-import RoadStatus from './RoadStatus.astro';
+import PlaceRoads from './PlaceRoads.astro';
+import PlaceForecast from './PlaceForecast.astro';
+import PopularPlaces from './PopularPlaces.astro';
 import { PISTES_PUBLIQUES, PLACE_BY_SLUG, placesIn, nearbyPlaces, isMountain, isRoad, distanceKm } from '../lib/places.js';
 import { REGIONS, REGION_BY_SLUG, localizeRegion, deA } from '../lib/regions.js';
 import { localize, esPath, caPath } from '../lib/places-es.js';
@@ -112,12 +113,13 @@ if (main) {
     ? `Tiempo ${p.a} (${alts[0]}): nieve prevista, isoterma de 0 °C, viento y previsión por horas en el puerto${roadAreas.length ? ', y estado de la carretera del Servei Català de Trànsit' : ''}.`
     : `Temps ${p.a} (${alts[0]}): neu prevista, isoterma de 0 °C, vent i previsió per hores al port${roadAreas.length ? ', i estat de la carretera del Servei Català de Trànsit' : ''}.`;
 } else {
+  // Com es busca: «avui», «demà», «per hores», «7 dies»
   title = es
-    ? `El tiempo ${p.a}: previsión por horas y a 7 días | Meteocadí`
-    : `El temps ${p.a}: previsió per hores i a 7 dies | Meteocadí`;
+    ? `El tiempo ${p.a} hoy y mañana: por horas y 7 días | Meteocadí`
+    : `El temps ${p.a} avui i demà: per hores i 7 dies | Meteocadí`;
   description = es
-    ? `Tiempo ${p.a} (${fmtAlt(p.alt)}, ${region.name}): previsión por horas y a 7 días calculada para la altitud del pueblo, y datos en directo ${nearWord}.`
-    : `Temps ${p.a} (${fmtAlt(p.alt)}, ${region.name}): previsió per hores i per a 7 dies calculada per a l'altitud del poble, i dades en directe ${nearWord}.`;
+    ? `Tiempo ${p.a} (${fmtAlt(p.alt)}): temperatura, lluvia y viento por horas y a 7 días, y qué marcan ahora las estaciones meteorológicas más cercanas.`
+    : `Temps ${p.a} (${fmtAlt(p.alt)}): temperatura, pluja i vent per hores i a 7 dies, i què marquen ara les estacions meteorològiques més properes.`;
 }
 
 // Enllaços: llocs de la mateixa zona, llocs propers (amb distància) i la resta de zones
@@ -190,6 +192,9 @@ const skiFacts = p.ski
     </div>
   </section>
 
+  {/* Als pobles, la previsió de seguida: és el que busca qui arriba de Google (27/12/2026) */}
+  {!mountain && <PlaceForecast p={p} lang={lang} />}
+
   {(mountain || fc) && (
   <section class="phead phead--text">
     <div class="wrap">
@@ -254,15 +259,7 @@ const skiFacts = p.ski
     </section>
   )}
 
-  {(p.roads?.length > 0 || roadAreas.length > 0) && (
-    <section class="sec sec--pale" style="padding:64px 0;">
-      <div class="wrap">
-        {p.roads?.length
-          ? <RoadStatus roads={p.roads} cameras={p.cameras} lang={lang} />
-          : <RoadStatus areas={roadAreas} lang={lang} sub={es ? `Incidencias comunicadas en las carreteras a menos de ${roadAreas[0].km} km ${deA(p.a, lang)}.` : `Incidències comunicades a les carreteres a menys de ${roadAreas[0].km} km ${deA(p.a, lang)}.`} />}
-      </div>
-    </section>
-  )}
+  {road && <PlaceRoads p={p} areas={roadAreas} lang={lang} />}
 
   {mountain && (
     <section class="sec">
@@ -272,16 +269,9 @@ const skiFacts = p.ski
     </section>
   )}
 
-  <section class="sec sec--pale">
-    <div class="wrap">
-      <Forecast
-        place={{ name: p.name, lat: p.lat, lng: p.lng, alt: p.alt }}
-        lang={lang}
-        title={`${es ? 'Previsión' : 'Previsió'} ${p.a}`}
-        sub={es ? `Por horas las próximas 48 horas y por días toda la semana, para ${fmtAlt(p.alt)} de altitud.` : `Per hores les pròximes 48 hores i per dies tota la setmana, per a ${fmtAlt(p.alt)} d'altitud.`}
-      />
-    </div>
-  </section>
+  {mountain && <PlaceForecast p={p} lang={lang} />}
+
+  {!road && <PlaceRoads p={p} areas={roadAreas} lang={lang} />}
 
   <section class="sec">
     <div class="wrap grid2" style="gap:64px;align-items:start;">
@@ -350,6 +340,7 @@ const skiFacts = p.ski
       <div style="display:flex;flex-wrap:wrap;gap:8px 18px;font-weight:600;">
         {otherRegions.map((r) => <a href={`${base}${r.slug}`}>{es ? 'El tiempo' : 'El temps'} {r.a}</a>)}
       </div>
+      <PopularPlaces lang={lang} except={p.slug} />
     </div>
   </section>
 </Base>

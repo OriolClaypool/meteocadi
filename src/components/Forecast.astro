@@ -1,14 +1,19 @@
 ---
-// Bloc de previsió (meteograma 48 h + 7 dies). Es pinta al navegador amb src/scripts/forecast.js.
+// Bloc de previsió (meteograma 48 h + 7 dies). El navegador el pinta amb la previsió del moment (src/scripts/forecast.js).
+// Amb `bake`, la del build ja va a l'HTML, per als cercadors i perquè es vegi de seguida.
 import { fmtAlt } from '../lib/stations.js';
 import { t } from '../lib/i18n.js';
+import { rawForecast } from '../lib/forecast-build.js';
+import { meteogramSVG, daysHTML } from '../scripts/forecast.js';
 interface P { name: string; lat: number; lng: number; alt: number }
-interface Props { place?: P; chips?: P[]; days?: boolean; title?: string; sub?: string; lang?: 'ca' | 'es' }
-const { place, chips = [], days = true, title, sub, lang = 'ca' } = Astro.props;
+interface Props { place?: P; chips?: P[]; days?: boolean; title?: string; sub?: string; lang?: 'ca' | 'es'; bake?: boolean }
+const { place, chips = [], days = true, title, sub, lang = 'ca', bake = false } = Astro.props;
 const L = t(lang);
 const first = place ?? chips[0];
+const raw = bake && first ? await rawForecast(first) : null;
+const svg = raw ? meteogramSVG(raw, { lang, baked: true }) : null;
 ---
-<div data-forecast-root data-forecast={JSON.stringify(first)}>
+<div data-forecast-root data-forecast={JSON.stringify(first)} data-baked={svg ? '' : undefined}>
   {(title || chips.length > 1) && (
     <div class="sec__head">
       <div>
@@ -25,7 +30,7 @@ const first = place ?? chips[0];
     </div>
   )}
   <div class="mg-card">
-    <div class="mg-scroll"><div class="mg" data-mg><div class="mg-empty">{L.loadingFc}</div></div></div>
+    <div class="mg-scroll"><div class="mg" data-mg set:html={svg || `<div class="mg-empty">${L.loadingFc}</div>`}></div></div>
     <div class="mg-legend">
       <span><span style="width:22px;height:3px;border-radius:2px;background:linear-gradient(90deg,#0f766e,#b45309);"></span>{L.lgTemp}</span>
       <span><span style="width:12px;height:12px;border-radius:2px;background:#2f6fde;"></span>{L.lgRain}</span>
@@ -34,7 +39,7 @@ const first = place ?? chips[0];
       <span class="src">{L.lgSrc} <a href="https://open-meteo.com/" rel="noopener" target="_blank">Open-Meteo</a> {L.lgFor} <span data-place-name>{first?.name} ({fmtAlt(first?.alt ?? 0)})</span></span>
     </div>
   </div>
-  {days && <div class="days7" data-days></div>}
+  {days && <div class="days7" data-days set:html={raw ? daysHTML(raw, 7, lang) : ''}></div>}
 </div>
 <script>
   import { mountForecast } from '../scripts/forecast.js';

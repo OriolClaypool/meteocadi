@@ -3,5 +3,13 @@ Allow: /
 
 Disallow: /estudi
 Disallow: /api/
+# Google ha de poder llegir les dades en directe quan dibuixa les pàgines; si no, hi veu «no s'han pogut carregar».
+# Els JSON no s'indexen: porten X-Robots-Tag (vercel.json).
+Allow: /api/ara$
+Allow: /api/xema$
+Allow: /api/transit
+Allow: /api/comarques$
+Allow: /api/capes/radar
+Allow: /api/capes/arome
 
 Sitemap: https://www.meteocadi.cat/sitemap-index.xml

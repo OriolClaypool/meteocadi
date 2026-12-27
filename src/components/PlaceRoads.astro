@@ -1,0 +1,17 @@
+---
+// Estat de les carreteres d'un lloc (PlacePage): els trams del lloc (roads) o les incidències a prop (areas)
+import RoadStatus from './RoadStatus.astro';
+import { deA } from '../lib/regions.js';
+interface Props { p: any; areas?: { lat: number; lng: number; km: number }[]; lang?: 'ca' | 'es' }
+const { p, areas = [], lang = 'ca' } = Astro.props;
+const es = lang === 'es';
+---
+{(p.roads?.length > 0 || areas.length > 0) && (
+  <section class="sec sec--pale" style="padding:64px 0;">
+    <div class="wrap">
+      {p.roads?.length
+        ? <RoadStatus roads={p.roads} cameras={p.cameras} lang={lang} />
+        : <RoadStatus areas={areas} lang={lang} sub={es ? `Incidencias comunicadas en las carreteras a menos de ${areas[0].km} km ${deA(p.a, lang)}.` : `Incidències comunicades a les carreteres a menys de ${areas[0].km} km ${deA(p.a, lang)}.`} />}
+    </div>
+  </section>
+)}

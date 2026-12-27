@@ -7,8 +7,8 @@ import { STATIONS } from '../lib/stations.js';
 import { PAL } from '../scripts/radar-pal.js';
 ---
 <Base
-  title="Radar de pluja en directe a Catalunya i al Cadí-Moixeró | Meteocadí"
-  description="Radar de precipitació en directe sobre Catalunya, el Berguedà i el Cadí-Moixeró: les dues últimes hores, una imatge cada deu minuts, amb els radars d'AEMET i Météo-France. I la pluja d'avui a cada estació de la xarxa Meteocadí."
+  title="Radar de pluja a Catalunya en directe | Meteocadí"
+  description="On plou ara a Catalunya: radar meteorològic amb les dues últimes hores, una imatge cada deu minuts, el vent i la pluja d'avui a les estacions del Cadí i el Berguedà."
   path="/radar"
   card={{ variant: 'radar', lat: 42.16, lng: 1.86 }}
   current="radar"
@@ -16,7 +16,7 @@ import { PAL } from '../scripts/radar-pal.js';
   <section class="phead" style="padding-bottom:28px;">
     <div class="wrap">
       <nav class="crumbs" aria-label="Ruta"><a href="/">Inici</a><span>›</span><span>Radar</span></nav>
-      <h1>Radar de pluja, <em>en directe</em></h1>
+      <h1>Radar de pluja a Catalunya, <em>en directe</em></h1>
       <p>La precipitació que veuen els radars meteorològics sobre Catalunya, el Cadí-Moixeró i el Berguedà: les dues últimes hores, una imatge cada deu minuts. Al costat, la pluja que han recollit avui les estacions de la xarxa.</p>
     </div>
   </section>
@@ -70,6 +70,14 @@ import { PAL } from '../scripts/radar-pal.js';
       <p class="rp-credit">
         Radar: composició europea <a href="https://www.eumetnet.eu/observations/weather-radar-network/" rel="noopener" target="_blank">OPERA d'EUMETNET</a> (llicència CC BY 4.0), feta amb els radars d'AEMET, de Météo-France i dels altres serveis meteorològics europeus. És la reflectivitat més alta de cada columna d'aire: els colors en donen la intensitat aproximada, i a la muntanya o lluny dels radars pot quedar-se curta. Vent: previsió immediata del model AROME-PI de <a href="https://meteofrance.com/" rel="noopener" target="_blank">Météo-France</a> (Llicència Oberta 2.0) per al quart d'hora en curs, no és una mesura. Relleu: Esri. Límits comarcals: ICGC. Pluja de les estacions: acumulada des de mitjanit.
       </p>
+    </div>
+  </section>
+
+  <section class="sec sec--pale" style="padding:56px 0;">
+    <div class="wrap prose">
+      <h2 style="margin-top:0;">Com es llegeix el radar</h2>
+      <p>Cada color és la intensitat de la precipitació en aquell moment, de feble a calamarsa. Si passes les imatges de les dues últimes hores, veus cap on va la pluja i si guanya força o en perd. Entre que el radar mesura i la imatge surt aquí passen uns minuts.</p>
+      <p>El radar no distingeix la pluja de la neu. Per saber quanta n'ha caigut de debò, mira el <a href="/mapa/catalunya">mapa de Catalunya</a>, amb els pluviòmetres; i per saber si plourà, la <a href="/mapa/previsio">previsió hora a hora</a> o la <a href="/temps">previsió de cada poble del Pirineu</a>.</p>
     </div>
   </section>
 </Base>

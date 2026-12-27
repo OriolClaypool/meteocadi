@@ -1,0 +1,16 @@
+---
+// Enllaços als pobles que més es busquen a Google (Search Console, desembre del 2026), al final de les pàgines de lloc
+// i de zona: sense això només els enllaçaven els veïns de comarca.
+import { PLACE_BY_SLUG } from '../lib/places.js';
+import { localize } from '../lib/places-es.js';
+interface Props { lang?: 'ca' | 'es'; except?: string }
+const { lang = 'ca', except } = Astro.props;
+const es = lang === 'es';
+const SLUGS = ['vielha', 'la-seu-d-urgell', 'camprodon', 'solsona', 'ripoll', 'puigcerda', 'bellver-de-cerdanya', 'alp', 'berga', 'ribes-de-freser', 'sort', 'taull'];
+const list = SLUGS.filter((s) => s !== except && PLACE_BY_SLUG[s]).map((s) => localize(PLACE_BY_SLUG[s], lang));
+const base = es ? '/es/tiempo/' : '/temps/';
+---
+<h2 style="font-size:20px;font-weight:800;margin:32px 0 14px;">{es ? 'Los pueblos más buscados' : 'Els pobles més buscats'}</h2>
+<div style="display:flex;flex-wrap:wrap;gap:8px 18px;font-weight:600;">
+  {list.map((p) => <a href={`${base}${p.slug}`}>{es ? 'El tiempo' : 'El temps'} {p.a}</a>)}
+</div>

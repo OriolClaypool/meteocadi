@@ -49,6 +49,8 @@ const KICKERS: [RegExp, string, string][] = [
 ];
 const cap = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 const bare_ = title.replace(/\s*\|\s*Meteocad[ií]\s*$/, '');
+// Google talla els títols cap als 60 caràcters i ja ensenya el nom del web a part: als llargs, sense la marca
+const docTitle = title.length > 64 ? bare_ : title;
 const cut = bare_.indexOf(': ');
 const kick = KICKERS.find(([re]) => re.test(path));
 // Sense subtítol al <title>: la primera frase de la descripció, si és curta
@@ -84,7 +86,7 @@ const graph = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title}</title>
+    <title>{docTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={url} />
     {alternates && (
