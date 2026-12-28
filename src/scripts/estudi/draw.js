@@ -483,8 +483,8 @@ export const RANK_VARS = {
   ara: { t1: 'La temperatura', short: 'Temperatura', icon: 'temp', key: 't', dir: 1, color: '#c2410c', unit: '°' },
   arafred: { t1: 'La temperatura', short: 'Temperatura', icon: 'temp', key: 't', dir: -1, color: '#0369a1', unit: '°' },
   // Variació de temperatura en 24 hores: de més pujada a més baixada o al revés
-  puja: { t1: 'La temperatura', short: 'Temperatura', icon: 'temp', key: 'dt', dir: 1, color: '#b91c1c', unit: '°' },
-  baixa: { t1: 'La temperatura', short: 'Temperatura', icon: 'temp', key: 'dt', dir: -1, color: '#1d4ed8', unit: '°' },
+  puja: { t1: 'La temperatura', short: 'Variació de temperatura', icon: 'temp', key: 'dt', dir: 1, color: '#b91c1c', unit: '°' },
+  baixa: { t1: 'La temperatura', short: 'Variació de temperatura', icon: 'temp', key: 'dt', dir: -1, color: '#1d4ed8', unit: '°' },
 };
 // Variables de temperatura (xifra en graus i barres que comencen més avall de zero) i les que es dibuixen amb punts
 // sobre una escala (de més fred a més calor: una barra més llarga per a la temperatura més baixa confon)
