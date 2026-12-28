@@ -230,8 +230,8 @@ const RADAR_DAYS = radarDays();
   const SHORT_ICON: Record<string, string> = { t: 'temp', dt: 'temp', tmax: 'temp', tmin: 'temp', rain: 'rain', gust: 'wind', wind: 'wind', hr: 'hum', snow: 'snow', nova: 'snow' };
   const shortOf = (v: any, when: Date) => {
     const h = hourMadrid(when);
-    // La variació diu respecte de quan: "Temperatura respecte d'ahir a les 11:30"
-    const title = v.diff ? ['Temperatura', ` respecte d'ahir a les ${h}`]
+    // La variació diu respecte de quan: "Variació de temperatura respecte d'ahir a les 11:30"
+    const title = v.diff ? ['Variació de temperatura', ` respecte d'ahir a les ${h}`]
       : !v.today ? [SHORT_NOW[v.key] ?? v.label, ` a les ${h}`]
       : period.kind === 'today' ? [`${v.noun} d'avui`, ` fins a les ${h}`]
       : period.kind === '1h' ? [`${v.noun} de l'última hora`, ` fins a les ${h}`]
