@@ -65,7 +65,7 @@ const CARDS = [
   import CONTORN from '../lib/catalunya-contorn.json';
   import { loadAra } from '../scripts/live.js';
   import { STATIONS } from '../lib/stations.js';
-  import { FB, computeField, outlineMask, toCanvas, fieldColor, lowSun } from '../scripts/camp.js';
+  import { FB, computeField, outlineMask, toCanvas, fieldColor, lowSun, okAlt } from '../scripts/camp.js';
   import { num, hourMadrid, todayMadrid } from '../lib/format.js';
   import { noSave } from '../scripts/sense-desar.js';
 
@@ -204,7 +204,7 @@ const CARDS = [
       list.push({ id: st.id, name: st.name, lat: st.lat, lng: st.lng, alt: st.alt, com: st.comarca, mc: true, t: d.temp ?? null, rain: d.rain ?? null, gust: d.gustMax ?? d.gust ?? null });
     }
     if (!list.length) return;
-    const pts = list.filter((s) => s.t != null).map((s) => ({ lat: s.lat, lng: s.lng, alt: s.alt ?? 0, v: s.t }));
+    const pts = list.filter((s) => s.t != null && okAlt(s.alt)).map((s) => ({ lat: s.lat, lng: s.lng, alt: s.alt, v: s.t }));
     const f = xemaOk ? computeField(pts, 't', { mask: outlineMask(), dem, inversion: lowSun(x?.latest ? new Date(x.latest) : new Date()) }) : null;
     base(ctx);
     if (f) {

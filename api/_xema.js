@@ -6,6 +6,8 @@
 // Codis de variable (metadades 4fb2-n3yi): 32 temperatura, 33 humitat, 30/48/46 vent a 10/6/2 m (m/s),
 // 31/49/47 direcció, 50/53/56 ratxa màxima a 10/6/2 m (m/s), 35 precipitació (mm), 38 gruix de neu (cm),
 // 40/42 temperatura màxima/mínima del període.
+import { altOf } from './_altituds.js';
+
 const BASE = 'https://analisi.transparenciacatalunya.cat/resource';
 const HEADERS = { 'User-Agent': 'meteocadi.cat', ...(process.env.SOCRATA_APP_TOKEN ? { 'X-App-Token': process.env.SOCRATA_APP_TOKEN } : {}) };
 
@@ -194,7 +196,7 @@ export async function xemaRange(from, to, now = new Date()) {
         name: cleanName(s.nom_estacio),
         lat: n(s.latitud),
         lng: n(s.longitud),
-        alt: n(s.altitud),
+        alt: altOf(s, stationsMeta),
         com: plain(s.nom_comarca),
         mun: plain(s.nom_municipi),
         t: null, time: null, hr: null, wind: null, dir: null, snow: null, rain1h: null,
@@ -315,7 +317,7 @@ export async function xemaData(period, now = new Date()) {
         name: cleanName(s.nom_estacio),
         lat: n(s.latitud),
         lng: n(s.longitud),
-        alt: n(s.altitud),
+        alt: altOf(s, stationsMeta),
         com: plain(s.nom_comarca),
         mun: plain(s.nom_municipi),
         t: temp,

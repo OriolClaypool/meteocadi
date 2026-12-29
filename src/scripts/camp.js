@@ -68,6 +68,9 @@ export const comarquesMask = (geo, scale = 1) => maskFrom(comarquesPolys(geo), s
 // netes i no esglaonades quan s'hi fa zoom.
 export const HI = 4;
 
+// Altitud creïble d'una estació de Catalunya (el cim més alt fa 3.143 m)
+export const okAlt = (z) => z != null && z >= 0 && z <= 3150;
+
 function elevAt(dem, lat, lng) {
   const fr = (lat - dem.lat0) / dem.step, fc = (lng - dem.lng0) / dem.step;
   const r0 = Math.max(0, Math.min(dem.rows - 2, Math.floor(fr))), c0 = Math.max(0, Math.min(dem.cols - 2, Math.floor(fc)));
