@@ -206,25 +206,44 @@ const CAT = (() => {
   return { lng0, lng1, lat0, lat1 };
 })();
 
-// La zona que es veu al web, si s'hi ha fet zoom (si es veu tot Catalunya o la zona en queda fora, null)
-function zoomedView(v) {
+// La zona de la imatge quan al web s'hi ha fet zoom (null: tot Catalunya). Tot el que es veu a la pantalla ha de sortir
+// sencer (Oriol, 29/12/2026: "la Val d'Aran queda tallada"; abans la zona omplia la imatge i se'n retallaven les vores):
+// - Si només s'ha mogut o ampliat una mica (encara hi ha el 80 % de l'amplada i de l'alçada), surt tot Catalunya.
+// - Amb més zoom, la zona s'eixampla perquè les comarques que hi tenen el centre no quedin tallades.
+// sea: quant es pot sortir de Catalunya, en graus (el radar també interessa al mar)
+function zoomedView(v, comarques = null, sea = 0) {
   if (!v) return null;
-  const m = 0.04;
-  if (v.lng0 <= CAT.lng0 + m && v.lng1 >= CAT.lng1 - m && v.lat0 <= CAT.lat0 + m && v.lat1 >= CAT.lat1 - m) return null;
-  if (v.lng1 < CAT.lng0 || v.lng0 > CAT.lng1 || v.lat1 < CAT.lat0 || v.lat0 > CAT.lat1) return null;
-  return v;
+  const w = { lng0: Math.max(v.lng0, CAT.lng0 - sea), lng1: Math.min(v.lng1, CAT.lng1 + sea), lat0: Math.max(v.lat0, CAT.lat0 - sea), lat1: Math.min(v.lat1, CAT.lat1 + sea) };
+  if (w.lng0 >= w.lng1 || w.lat0 >= w.lat1) return null;
+  const whole = () => {
+    const x = Math.min(w.lng1, CAT.lng1) - Math.max(w.lng0, CAT.lng0), y = Math.min(w.lat1, CAT.lat1) - Math.max(w.lat0, CAT.lat0);
+    return x >= 0.8 * (CAT.lng1 - CAT.lng0) && y >= 0.8 * (CAT.lat1 - CAT.lat0);
+  };
+  if (whole()) return null;
+  const s = { ...w };
+  for (const ft of comarques?.features || []) {
+    const g = ft.geometry;
+    let a = 180, b = -180, c = 90, d = -90;
+    for (const poly of g.type === 'Polygon' ? [g.coordinates] : g.coordinates)
+      for (const [x, y] of poly[0]) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); d = Math.max(d, y); }
+    const x = (a + b) / 2, y = (c + d) / 2;
+    if (x < s.lng0 || x > s.lng1 || y < s.lat0 || y > s.lat1) continue;
+    const m = 0.02;
+    w.lng0 = Math.min(w.lng0, a - m); w.lng1 = Math.max(w.lng1, b + m);
+    w.lat0 = Math.min(w.lat0, c - m); w.lat1 = Math.max(w.lat1, d + m);
+  }
+  return whole() ? null : w;
 }
 
 // Projecció Web Mercator d'una zona (per defecte, tot Catalunya) dins la caixa, centrada i sense deformar.
-// cover: la zona omple tota la caixa (amb zoom: la mateixa escala que la pantalla, i si les proporcions no
-// coincideixen, es retallen les vores); si no, hi cap sencera.
-function projector(box, bb = CAT, cover = false, alignY = 0.5) {
+// La zona sempre hi cap sencera; si les proporcions no coincideixen, al voltant se'n veu una mica més.
+function projector(box, bb = CAT, alignY = 0.5) {
   const { lng0, lng1, lat0, lat1 } = bb;
   const my = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
   const [bx0, by0, bx1, by1] = box;
   const wx = ((lng1 - lng0) * Math.PI) / 180, wy = my(lat1) - my(lat0);
-  const s = (cover ? Math.max : Math.min)((bx1 - bx0) / wx, (by1 - by0) / wy);
-  const ox = bx0 + (bx1 - bx0 - wx * s) / 2, oy = by0 + (by1 - by0 - wy * s) * (cover ? 0.5 : alignY);
+  const s = Math.min((bx1 - bx0) / wx, (by1 - by0) / wy);
+  const ox = bx0 + (bx1 - bx0 - wx * s) / 2, oy = by0 + (by1 - by0 - wy * s) * alignY;
   const top = my(lat1);
   const p = (lng, lat) => [ox + (((lng - lng0) * Math.PI) / 180) * s, oy + (top - my(lat)) * s];
   // De píxel a [lng, lat] (per mostrejar el vent en una graella de la imatge)
@@ -248,7 +267,7 @@ function ringsPath(p, polys) {
 // El mapa: Catalunya (o la zona del zoom), la capa de color o el radar, les comarques, el contorn, el vent i les
 // etiquetes de les estacions. win: la caixa on es dibuixa; windowed: dins una finestra arrodonida (el radar o amb zoom)
 function drawBody(ctx, o, f, win, windowed, view) {
-  const { p, inv, right, bottom } = projector(win, view || CAT, !!view, windowed ? 0.5 : f.alignY ?? 0.5);
+  const { p, inv, right, bottom } = projector(win, view || CAT, windowed ? 0.5 : f.alignY ?? 0.5);
   const land = ringsPath(p, CONTORN.coordinates);
   const frame = new Path2D();
   if (windowed) {
@@ -471,7 +490,7 @@ export async function renderMapImage(o) {
 
   // ---- Catalunya (o la zona on s'ha fet zoom al web: llavors el mapa és una finestra retallada i la llegenda va a sota)
   // windowed: el mapa sempre dins una finestra amb la llegenda a sota (imatges del radar)
-  const view = zoomedView(o.view);
+  const view = zoomedView(o.view, o.comarques, o.raster ? 0.4 : 0);
   const windowed = !!view || !!o.windowed;
   const LG_H = 116;
   const win = windowed && !f.legendAt ? [box[0], box[1], box[2], box[3] - LG_H - 28] : box;
@@ -618,7 +637,7 @@ async function renderNet(o) {
   tracking(ctx, 0);
 
   // ---- el mapa, gran (el radar, dins la seva finestra, que ocupa tota la caixa)
-  const view = zoomedView(o.view);
+  const view = zoomedView(o.view, o.comarques, o.raster ? 0.4 : 0);
   const windowed = !!view || !!o.windowed;
   const win = f.map;
   const { right, bottom } = drawBody(ctx, o, f, win, windowed, view);

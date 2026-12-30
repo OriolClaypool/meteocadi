@@ -154,7 +154,7 @@ const RADAR_DAYS = radarDays();
   import { archiveFor } from '../scripts/arxiu-dades.js';
   import { STATIONS } from '../lib/stations.js';
   import CONTORN from '../lib/catalunya-contorn.json';
-  import { FB, FIELD, HI, computeField, comarquesMask, loadRelief, toCanvas, fieldColor, lowSun } from '../scripts/camp.js';
+  import { FB, FIELD, HI, computeField, comarquesMask, loadRelief, toCanvas, fieldColor, lowSun, okAlt } from '../scripts/camp.js';
   import { computeSnow, loadDemNeu, oddSensors } from '../scripts/camp-neu.js';
   import { loadHours, variacio24 } from '../scripts/variacio.js';
   import { SCALES, rainClasses, snowClasses } from '../lib/escales.js';
@@ -182,7 +182,7 @@ const RADAR_DAYS = radarDays();
     { key: 'rain', label: 'Pluja', legend: "Pluja d'avui (mm)", noun: 'Pluja', u: 'mm', t1: 'Pluja', title: ["Pluja d'avui", 'a Catalunya'], accent: '#1d4ed8', unit: 'Pluja (mm)', fmt: (v: number) => num(v), color: (v: number) => (v < rainScale.floor ? '#e2e8f0' : fieldColor('rain', v)), steps: [], today: true },
     { key: 'gust', label: 'Ratxa màxima', legend: "Ratxa màxima d'avui (km/h)", noun: 'Ratxa màxima', u: 'km/h', t1: 'Ratxa màxima de vent', title: ['Ratxa màxima de vent', "d'avui a Catalunya"], accent: '#b45309', unit: 'Ratxa màxima (km/h)', fmt: (v: number) => String(Math.round(v)), color: fc('gust'), steps: [10, 20, 30, 40, 55, 70, 90], today: true },
     { key: 'wind', label: 'Vent', legend: 'Vent ara (km/h)', title: ['Vent', 'ara a Catalunya'], accent: '#0f766e', unit: 'Vent (km/h)', fmt: (v: number) => String(Math.round(v)), color: fc('wind'), steps: [10, 20, 30, 40, 55, 70] },
-    { key: 'hr', label: 'Humitat', legend: 'Humitat relativa (%)', title: ['Humitat relativa', 'ara a Catalunya'], accent: '#1d4ed8', unit: 'Humitat relativa (%)', fmt: (v: number) => String(Math.round(v)), color: fc('hr'), steps: [30, 50, 70, 85], two: true },
+    { key: 'hr', label: 'Humitat', legend: 'Humitat relativa (%)', title: ['Humitat relativa', 'ara a Catalunya'], accent: '#1d4ed8', unit: 'Humitat relativa (%)', fmt: (v: number) => String(Math.round(v)), color: fc('hr'), steps: [20, 30, 50, 70, 85, 100], two: true },
     ...(snowSeason ? [
       { key: 'snow', label: 'Gruix de neu', legend: 'Gruix de neu (cm)', title: ['Gruix de neu', 'ara a Catalunya'], accent: '#5850d2', unit: 'Gruix de neu (cm)', fmt: (v: number) => String(Math.round(v)), color: snowColor('snow'), steps: [], snow: true },
       { key: 'nova', label: 'Neu nova', legend: 'Neu nova en 24 h (cm)', title: ['Neu nova en 24 hores', 'a Catalunya'], accent: '#5850d2', unit: 'Neu nova (cm)', fmt: (v: number) => String(Math.round(v)), color: snowColor('nova'), steps: [], snow: true },
@@ -547,7 +547,8 @@ const RADAR_DAYS = radarDays();
       reliefState = 'loading';
       loadRelief().then((r) => { relief = r; reliefState = 'done'; if (r) field(); });
     }
-    const pts = stations.filter((s) => val(s) != null && s.lat != null).map((s) => ({ lat: s.lat, lng: s.lng, alt: s.alt ?? 0, v: val(s) as number }));
+    // Sense altitud (o si no és creïble) no es pot corregir la temperatura amb el relleu: l'estació no hi entra
+    const pts = stations.filter((s) => val(s) != null && s.lat != null && (!cfg.dem || okAlt(s.alt))).map((s) => ({ lat: s.lat, lng: s.lng, alt: s.alt ?? 0, v: val(s) as number }));
     if (cfg.snow) {
       if (demNeuState === 'idle') {
         demNeuState = 'loading';

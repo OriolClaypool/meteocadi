@@ -6,6 +6,7 @@
 // (el pla Hobby en permet 12 per desplegament). Memòria cau a la CDN de 30 minuts (la XEMA publica cada mitja hora,
 // amb uns 45-75 minuts de retard).
 import { socrata, xemaMeta, cleanName, floating, midnightOf, ymdMadrid } from './_xema.js';
+import { altOf } from './_altituds.js';
 
 const DAY = 864e5;
 const MIN_ALT = 1000; // les estacions més baixes no serveixen per a l'esquí
@@ -39,7 +40,7 @@ export async function neuMesurada(now = new Date()) {
   const stations = [];
   for (const s of meta) {
     const raw = byId[s.codi_estacio];
-    const alt = Number(s.altitud);
+    const alt = altOf(s, meta);
     if (!raw?.length || !(alt >= MIN_ALT)) continue;
     const ser = raw.map((x, i) => {
       const w = raw.slice(Math.max(0, i - 2), i + 3).map((y) => y.v);
