@@ -337,3 +337,6 @@ Oriol asked for a review of how the accumulation maps look, "hacerlo más visual
 
 ## XEMA altitudes (29 Dec 2026)
 - On 28 Dec 2026 (21:44) the open data portal re-published the station table (`yqwd-vj5e`) with the decimal point lost: every altitude ×10 (la Tosa d'Alp 24,780 m), so the lapse-rate correction painted the Pyrenees with absurd colours on the temperature, maximum and minimum maps (Oriol: "parece que haya hecho menos 40"), and `/api/neu/mesurada` took valley stations for mountain ones. `api/_altituds.js` now holds the altitude of the 188 operating stations; `altOf(s, meta)` uses it first and, for a new station, the portal's value (÷10 if the median of the table shows the scale is broken; `null` if not credible). In the maps, a station without a credible altitude (`okAlt` in `camp.js`) stays out of the temperature field.
+
+## Snow at altitude: one figure everywhere (1 Jan 2027)
+- `snowAt` lives in `src/lib/mountain.js` and `parseMountain` applies it to every day, so the ski summary, the altitude table (`mountainTableHTML`), the page sentences and the summits table give the same snow. Before, only `src/lib/neu/fonts.js` corrected it and Baqueira showed 43 cm at the top of the page and 22 cm in the table. Every point needs its `alt`.
