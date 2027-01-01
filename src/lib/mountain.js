@@ -47,6 +47,32 @@ function depthAt9(h, date) {
   return v == null || isNaN(v) ? null : Math.max(0, Math.round(v * 100));
 }
 
+// Neu a l'altura del punt. Open-Meteo reparteix la precipitació entre pluja i neu amb la temperatura de la seva
+// cel·la, que sovint és més baixa (i més calenta) que el cim: el 17 de gener de 2026 donava 10 cm a dalt d'Espot (34 mm
+// amb −4 °C al cim i la isoterma a 1.850 m) i el sensor d'Espot (2.519 m) va mesurar 47 cm més en 24 hores; a Port del
+// Comte, 7 cm previstos i 29 mesurats. Per sobre de la isoterma de 0 °C tota la precipitació és neu, i entre la cota
+// de neu (300 m per sota) i la isoterma, una part; per sota de la cota de neu no es toca res (el 18 d'octubre de 2026,
+// amb la isoterma a 2.900 m, Oriol: "la cota està molt més amunt"). La neu és la precipitació per la relació neu/aigua:
+// 0,7 cm per mm a 0 °C (la d'Open-Meteo) i fins a 1 cm per mm a −5 °C o menys. També neva si al punt la màxima no
+// passa de 0 °C (la isoterma surt de la cel·la del model, que no sempre lliga amb la temperatura del cim: a Guils, el
+// 18 de gener, isoterma a 2.300 m i màxima de 0,2 °C a 2.080 m). Si al punt no baixa de 2 °C en tot el dia, no hi
+// neva. Mai menys neu que la del model.
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+export function snowAt(alt, { precip, snow, frz, tmax, tmin }) {
+  if (precip == null || precip < 0.1 || (frz == null && tmax == null)) return snow;
+  // Per la isoterma: 0 a la cota de neu i per sota, 1 a la isoterma i per sobre. Per la màxima del punt: 1 fins a
+  // −0,5 °C, 0 des d'1,5 °C. Mana la que dona més neu, i compta menys com més calenta sigui la mínima.
+  const byLine = frz == null ? 0 : clamp01((alt - (frz - 300)) / 300);
+  const byTemp = tmax == null ? 0 : clamp01((1.5 - tmax) / 2);
+  const frac = Math.max(byLine, byTemp) * (tmin == null ? 1 : clamp01((2 - tmin) / 2));
+  const t = tmax != null && tmin != null ? (tmax + tmin) / 2 : tmax ?? 0;
+  const ratio = 0.7 + 0.3 * clamp01(-t / 5);
+  return Math.max(snow ?? 0, Math.round(frac * ratio * precip * 100) / 100);
+}
+// Els dies porten la neu ja corregida (snowAt): el resum de Neu, la taula per altitud i els cims han de dir el mateix
+// (l'1/1/2027, a Baqueira, el resum deia 43 cm en 3 dies i la taula de la mateixa pàgina en sumava 22)
+const fixSnow = (d, alt) => ({ ...d, snow: snowAt(alt, { precip: d.precip, snow: d.snow, frz: d.frz ? (d.frz.min + d.frz.max) / 2 : null, tmax: d.max, tmin: d.min }) });
+
 export function parseMountain(json, points) {
   const arr = Array.isArray(json) ? json : [json];
   return points.map((pt, k) => {
@@ -55,7 +81,7 @@ export function parseMountain(json, points) {
     if (!d?.time) return { point: pt, days: [] };
     return {
       point: pt,
-      days: d.time.map((date, i) => ({
+      days: d.time.map((date, i) => fixSnow({
         date,
         code: d.weather_code?.[i] ?? null,
         max: d.temperature_2m_max[i],
@@ -69,7 +95,7 @@ export function parseMountain(json, points) {
         sun: d.sunshine_duration?.[i] != null ? d.sunshine_duration[i] / 3600 : null, // hores de sol
         frz: freezing(j.hourly, date),
         ...(j.hourly?.snow_depth ? { depth: depthAt9(j.hourly, date) } : {}),
-      })),
+      }, pt.alt)),
     };
   });
 }
