@@ -1,0 +1,35 @@
+---
+// Estudi · mapa 3D (intern, no indexat): el mateix mapa que /mapa/3d amb el botó de captura, que en fa imatges per a xarxes
+// (com es veu, història 9:16, publicació 4:5 i horitzontal 16:9; src/scripts/mapa3d/captura.js).
+import Base from '../../layouts/Base.astro';
+import EstudiTop from '../../components/EstudiTop.astro';
+import { pickDays } from '../../lib/mapa3d.js';
+
+const days = pickDays();
+---
+<Base
+  title="Estudi · Mapa 3D | Meteocadí"
+  description="Eina interna de Meteocadí per fer captures del mapa 3D."
+  path="/estudi/3d"
+  card={{ variant: 'field' }}
+  noindex
+  bare
+>
+  <div class="st st3">
+    <EstudiTop current="3d" />
+    <div id="mapa3d" class="m3" tabindex="0" role="application" aria-label="Mapa 3D. Fletxes per moure’t, més i menys per apropar, Maj i fletxes per girar." data-days={JSON.stringify(days)}>
+      <div class="m3-load"><p>Carregant el relleu</p><div><i></i></div></div>
+    </div>
+  </div>
+</Base>
+<style is:global>
+  .st3 { display: flex; flex-direction: column; height: 100vh; height: 100svh; min-height: 480px; }
+  .st3 .st-top { flex: none; }
+  .st3 #mapa3d { flex: 1; min-height: 0; }
+  /* Al mòbil la capçalera és alta: el mapa manté la seva mida i la pàgina es desplaça */
+  @media (max-width: 760px) { .st3 { height: auto; } .st3 #mapa3d { flex: none; height: calc(100svh - 24px); min-height: 480px; } }
+</style>
+<script>
+  import { munta } from '../../scripts/mapa3d/pagina.js';
+  munta(document.getElementById('mapa3d')!, { captura: true });
+</script>

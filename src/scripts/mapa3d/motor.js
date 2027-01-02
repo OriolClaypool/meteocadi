@@ -196,6 +196,7 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
   const gl = canvas.getContext('webgl2', { antialias: qualitat !== 'baixa', alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!canvas.dataset.captura });
   if (!gl) return null;
   const QL = { alta: { t: 'alta', dpr: 2, lod: 1, seg: 900 }, mitjana: { t: 'alta', dpr: 1.5, lod: 1.6, seg: 600 }, baixa: { t: 'mitjana', dpr: 1.5, lod: 2.4, seg: 340 } }[qualitat] || {};
+  let fixa = 0; const dpr = () => fixa || Math.min(devicePixelRatio || 1, QL.dpr); // píxels de la imatge per píxel CSS
   const url = (n) => (fitxers && fitxers[n]) || base + n; let fets = 0;
   const get = async (n) => { const f = fitxers && (await fitxers[n]); let b = f; if (!(f instanceof Blob)) { const r = await fetch(url(n)); if (!r.ok) throw new Error(n); b = await r.blob(); } fets++; if (progres) progres(fets / 6); return b; };
   const bmp = async (n) => createImageBitmap(await get(n), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
@@ -253,7 +254,7 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
     const M = new Float32Array([s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -dot(s, e), -dot(u, e), dot(f, e), 1]);
     V = { e, f, s, u, m: mul(P, M), tan: [Math.tan(fv / 2) * as, Math.tan(fv / 2)], as };
   }
-  function resize() { const d = Math.min(devicePixelRatio || 1, QL.dpr), w = Math.max(2, Math.round(canvas.clientWidth * d)), h = Math.max(2, Math.round(canvas.clientHeight * d)); if (w !== canvas.width || h !== canvas.height) { canvas.width = w; canvas.height = h; } W = w; H = h; view(); }
+  function resize() { const d = dpr(), w = Math.max(2, Math.round(canvas.clientWidth * d)), h = Math.max(2, Math.round(canvas.clientHeight * d)); if (w !== canvas.width || h !== canvas.height) { canvas.width = w; canvas.height = h; } W = w; H = h; view(); }
   const llum = () => { const a = st.sol.alt, day = clamp((a + 6) / 14, 0, 1), low = clamp(1 - a / 22, 0, 1), up = clamp(a / 3 + .2, 0, 1); const m = (x, y, t) => x.map((q, i) => q + (y[i] - q) * t); const c = st.clouds;
     const sun = m([3.0, 2.8, 2.5], [3.3, 1.95, 1.05], low * low).map((x) => x * up * (1 - c * .55));
     let ze = m([.045, .135, .40], [.12, .19, .38], low), hz = m([.33, .52, .80], [.86, .66, .52], low * low * .8); const g = [.42, .47, .54]; ze = m(ze, g.map((x) => x * .82), c * .8); hz = m(hz, [.62, .67, .73], c * .8); const pl = 1 - .42 * clamp(st.rain, 0, 1) * (st.snowLine > 1500 ? 1 : .35); ze = ze.map((x) => x * pl); hz = hz.map((x) => x * pl);
@@ -302,7 +303,7 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
   }
   // Tria què es dibuixa: Map de tros → peces. Les que falten es demanen, primer les de més a prop
   function tria(pl) {
-    const D = det, now = performance.now(), dib = new Map(), vol = [], q = 2 * V.tan[1] / H * Math.max(1, Math.min(devicePixelRatio || 1, QL.dpr) / 1.5); D.im++; let puja = 1, mou = false, pen = 0;
+    const D = det, now = performance.now(), dib = new Map(), vol = [], q = 2 * V.tan[1] / H * Math.max(1, dpr() / 1.5); D.im++; let puja = 1, mou = false, pen = 0;
     const llesta = (p) => { if (p.st === 2 && puja > 0) { puja--; p.t = im(p.im); p.im.close(); p.im = null; p.st = 3; p.t0 = now; D.tex.push(p); } if (p.st === 2) { mou = true; pen++; } return p.st === 3; };
     const baixa = (p, out) => { p.us = D.im; const d = lluny(p.a, p.b); if (!llesta(p)) { if (p.st < 2) vol.push([d + p.l * 400, p]); return false; }
       if (p.l < D.nivells - 1 && (p.b[0] - p.a[0]) / D.px > d * q * 1.6) { p.fills ||= [0, 1, 2, 3].map((k) => pesa(p.c, p.l + 1, p.i * 2 + (k & 1), p.j * 2 + (k >> 1))); const v = p.fills.filter((f) => !fora(pl, f.a, f.b)), r = []; if (v.map((f) => baixa(f, r)).every(Boolean)) { out.push(...r); return true; } }
@@ -338,7 +339,7 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
     finally { Z.vol--; if (zon === Z && !dead) Z.canvi?.(); }
   }
   function zones(pl) {
-    const Z = zon, now = performance.now(), q = 2 * V.tan[1] / H * Math.max(1, Math.min(devicePixelRatio || 1, QL.dpr) / 1.5), vull = []; Z.im++; let mou = false, ple = false;
+    const Z = zon, now = performance.now(), q = 2 * V.tan[1] / H * Math.max(1, dpr() / 1.5), vull = []; Z.im++; let mou = false, ple = false;
     // Si es mira la zona central, només els que serien borrosos de debò: el que hi ha al fons no val prou per fer-lo baixar
     const k2 = cam.x > CORE[0] && cam.x < CORE[2] && cam.y > CORE[1] && cam.y < CORE[3] ? 2.8 : 1.4;
     const u = (n) => Z.url(n), k = Z.lleuger || QL.t !== 'alta' ? 'm' : 'a', grossa = (d) => d * q * 1.1 < 15.2; // la imatge petita té 15,2 m per píxel: més a prop, cal la gran
@@ -367,7 +368,7 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
     if (mes.length) gl.enable(gl.DEPTH_TEST), gl.bindFramebuffer(gl.FRAMEBUFFER, null), gl.viewport(0, 0, W, H);
     const terra = (p) => { gl.useProgram(p.p); const u = p.u; skyU(p, L, s); gl.uniformMatrix4fv(u.uM, false, V.m); gl.uniform1f(u.uEx, EX); gl.uniform3fv(u.uCam, V.e); gl.uniform1f(u.uExp, exp); gl.uniform1f(u.uQ, qualitat === 'baixa' ? 0 : 1);
     gl.uniform1f(u.uHaze, (27000 - st.clouds * 5000) * st.haze / (1 + st.rain * .45)); gl.uniform4f(u.uCore, CORE[0] - O[0], CORE[1] - O[1], CORE[2] - O[0], CORE[3] - O[1]);
-    gl.uniform1f(u.uFz, st.freezing ?? 0); gl.uniform1f(u.uFzA, st.freezing == null ? 0 : .42 + .5 * L.day); gl.uniform1f(u.uFzF, .7 * Math.min(devicePixelRatio || 1, QL.dpr)); gl.uniform1f(u.uSl, st.snowLine); gl.uniform1f(u.uSm1, st.snowMode === 'real' ? 0 : 1); gl.uniform1f(u.uSc, st.snowMode === 'cota' ? 1 : 0); gl.uniform1f(u.uFresh, st.fresca); gl.uniform1f(u.uCe, st.sostre || 0);
+    gl.uniform1f(u.uFz, st.freezing ?? 0); gl.uniform1f(u.uFzA, st.freezing == null ? 0 : .42 + .5 * L.day); gl.uniform1f(u.uFzF, .7 * dpr()); gl.uniform1f(u.uSl, st.snowLine); gl.uniform1f(u.uSm1, st.snowMode === 'real' ? 0 : 1); gl.uniform1f(u.uSc, st.snowMode === 'cota' ? 1 : 0); gl.uniform1f(u.uFresh, st.fresca); gl.uniform1f(u.uCe, st.sostre || 0);
     gl.uniform1f(u.uFo, field ? field.opacity : 0); if (field) gl.uniform4f(u.uFb, field.b[0] - O[0], field.b[1] - O[1], field.b[2] - O[0], field.b[3] - O[1]); gl.uniform1f(u.uRo, ramp || 0);
     gl.uniform1i(u.uAn, ars.length); gl.uniform1f(u.uNit, clamp(1 - L.day * 1.6, 0, 1)); gl.uniform4fv(u.uTw, POBLES.flatMap((q) => [q[0] - O[0], q[1] - O[1], q[2], q[3]])); if (ars.length) { gl.uniform4fv(u.uAr, ars.flatMap((a) => [a.x - O[0], a.y - O[1], a.r, 0])); gl.uniform4fv(u.uAc, ars.flatMap((a) => [...a.color, a.alpha])); }
     bind(4, u.uF, fT); bind(5, u.uR, rT); bind(10, u.uOc, oT); if (zon) gl.uniform4f(u.uOq, CORE[0] - O[0] + zon.o[0] * BW, CORE[3] - O[1] - zon.o[1] * BH, BW, BH); else gl.uniform4f(u.uOq, 0, 0, 0, 0); gl.uniform1f(u.uMx, 1); return u; };
@@ -381,7 +382,7 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
       for (const c of g.ch) { if (dib?.has(c) || fora(pl, c.a, c.b)) continue;
         const d = Math.hypot(Math.max(c.a[0] - V.e[0], 0, V.e[0] - c.b[0]), Math.max(c.a[1] - V.e[1], 0, V.e[1] - c.b[1]), Math.max(0, V.e[2] - c.b[2])) * QL.lod / (g === hg ? 7.4 : g.ring ? 3.6 : 1) * (cam.fov / 42); const l = d < 6500 ? 0 : d < 15000 ? 1 : d < 34000 ? 2 : 3;
         gl.uniform3f(u.uC, c.i, c.j, 1 << l); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, IDX[l].b); gl.drawElements(gl.TRIANGLES, IDX[l].n, gl.UNSIGNED_SHORT, 0); } }
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); const px = [2 / W, 2 / H], dp = Math.min(devicePixelRatio || 1, QL.dpr);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); const px = [2 / W, 2 / H], dp = dpr();
     if (lin) { gl.useProgram(pL.p); gl.bindVertexArray(vL); gl.uniformMatrix4fv(pL.u.uM, false, V.m); gl.uniform1f(pL.u.uEx, EX); gl.uniform2f(pL.u.uPx, ...px); gl.uniform1f(pL.u.uW, lin.width * dp); gl.uniform1f(pL.u.uF, lin.fins); for (const [t, a] of [[0, lin.amagat], [1, 1]]) { t ? gl.enable(gl.DEPTH_TEST) : gl.disable(gl.DEPTH_TEST); gl.uniform1f(pL.u.uAl, a * lin.alpha); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lin.n); } gl.enable(gl.DEPTH_TEST); }
     const k = vent(dt); if (k) { gl.useProgram(pW.p); gl.bindVertexArray(vW); gl.uniformMatrix4fv(pW.u.uM, false, V.m); gl.uniform1f(pW.u.uEx, EX); gl.uniform2f(pW.u.uPx, ...px); gl.uniform1f(pW.u.uW, .85 * dp); gl.uniform4f(pW.u.uCol, 1, 1, 1, .72 * (.45 + .55 * L.day)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, k); }
     if (st.rain > 0) { gl.useProgram(pR.p); gl.bindVertexArray(vR); const q = pR.u; gl.uniformMatrix4fv(q.uM, false, V.m); gl.uniform3fv(q.uCam, V.e); gl.uniform2f(q.uPx, px[0] * dp * .5, px[1] * dp * .5); gl.uniform1f(q.uEx, EX); gl.uniform1f(q.uT, T); gl.uniform1f(q.uSlv, st.cotaFlocs ?? st.snowLine); const w = wind(cam.x, cam.y) || [0, 0], b = .7 + .3 * L.day; gl.uniform4f(q.uCol, .86 * b, .91 * b, .97 * b, 1);
@@ -410,6 +411,8 @@ export async function crea3d(canvas, { base = '', fitxers = null, qualitat = 'al
     avanca(n = 40, dt = .05) { if (!V) resize(); for (let i = 0; i < n; i++) { T += dt; vent(dt); } return m; },
     // resolució màxima (píxels de pantalla per píxel CSS): per abaixar-la si l'aparell va just
     resolucio(d) { QL.dpr = d; resize(); return m; },
+    // resolució exacta, sigui quina sigui la pantalla: per a les captures. fixa(0) torna a la de sempre
+    fixa(d) { fixa = d; resize(); return m; },
     // Imatge i relleu més fins de prop. imatge(caixa UTM, px, nivell, col, fila) i relleu(col, fila) tornen un URL, un Blob o una promesa;
     // canvi() avisa que cal tornar a dibuixar. detall(null) ho treu
     detall(o) { if (det) { for (const p of det.cua) p.ac.abort(); for (const p of det.tex) gl.deleteTexture(p.t); for (const c of det.tros) { if (c.zT) { gl.deleteTexture(c.zT); gl.deleteTexture(c.nT); } c.zs = c.zp = c.zT = c.nT = c.arrel = null; } } det = null;

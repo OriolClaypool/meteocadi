@@ -3,7 +3,7 @@
 // Les dades es carreguen al navegador des de /api/xema i /api/ara; els límits comarcals, des de /api/comarques.
 // Període: avui (des de mitjanit), les darreres 24 hores (/api/xema/24h), un dia anterior (/api/xema/AAAA-MM-DD, i les
 // nostres estacions de l'arxiu diari, /estudi-dades.json) o diversos dies, fins a 31 (/api/xema/AAAA-MM-DD..AAAA-MM-DD,
-// amb l'arxiu i, si inclou avui, /api/ara). Es pot enllaçar amb #24h, #neu, #variacio, #AAAA-MM-DD o #AAAA-MM-DD..AAAA-MM-DD.
+// amb l'arxiu i, si inclou avui, /api/ara). Es pot enllaçar amb #24h, #neu, #variacio, #variacio-minima, #variacio-maxima, #AAAA-MM-DD o #AAAA-MM-DD..AAAA-MM-DD.
 // Dues versions: la pública (/mapa/catalunya), només per consultar, amb marca d'aigua i sense desar la imatge,
 // i la interna (/estudi/mapa, internal), que exposa l'estat del mapa perquè la pàgina en faci les imatges per a xarxes
 // i té un període més, "Última hora" (#1h): la pluja de l'última hora amb la forma del radar del Meteocat
@@ -18,6 +18,7 @@ const RADAR_DAYS = radarDays();
   <div class="cm-vars" role="group" aria-label="Què es mostra al mapa" id="cmVars"></div>
   <span class="cm-when" id="cmWhen">Carregant les dades…</span>
 </div>
+<div class="cm-per cm-sub" role="group" aria-label="Què es compara amb el dia abans" id="cmSub" hidden><span class="cm-per__lab">Compara</span></div>
 <div class="cm-per" role="group" aria-label="Període de les dades" id="cmPer">
   <span class="cm-per__lab">Període</span>
   {internal && <button type="button" data-p="1h" aria-pressed="false" title="La pluja de l'última hora, ajustada amb el radar del Meteocat">Última hora</button>}
@@ -59,7 +60,8 @@ const RADAR_DAYS = radarDays();
   .cm-per__day { display: inline-flex; align-items: center; gap: 8px; padding-right: 8px; }
   .cm-per__day input { font: inherit; font-size: 14px; font-weight: 600; border: 0; background: transparent; color: inherit; cursor: pointer; color-scheme: light; }
   .cm-per.is-day .cm-per__day input { color-scheme: dark; }
-  .cm-vars button:disabled { opacity: 0.4; cursor: default; }
+  .cm-vars button:disabled, .cm-sub button:disabled { opacity: 0.4; cursor: default; }
+  .cm-sub[hidden] { display: none; }
   /* Diversos dies: les dates i les dreceres només es veuen quan està triat */
   .cm-per__dates { display: none; align-items: center; gap: 6px; flex-wrap: wrap; }
   .cm-per.is-range .cm-per__dates { display: inline-flex; }
@@ -156,7 +158,7 @@ const RADAR_DAYS = radarDays();
   import CONTORN from '../lib/catalunya-contorn.json';
   import { FB, FIELD, HI, computeField, comarquesMask, loadRelief, toCanvas, fieldColor, lowSun, okAlt } from '../scripts/camp.js';
   import { computeSnow, loadDemNeu, oddSensors } from '../scripts/camp-neu.js';
-  import { loadHours, variacio24 } from '../scripts/variacio.js';
+  import { loadHours, variacio24, assolida, canvi, diaAbans, quinsDies, NOM_CAMP } from '../scripts/variacio.js';
   import { SCALES, rainClasses, snowClasses } from '../lib/escales.js';
   import { createFlux } from '../scripts/vent-flux.js';
   import { radarToday, radar24h, radarDays } from '../scripts/pluja-radar.js';
@@ -168,7 +170,7 @@ const RADAR_DAYS = radarDays();
   import { tempColorLight, num, signed, dirLabel, hourMadrid, todayMadrid, dayName, dayMonth, longDate, desDe } from '../lib/format.js';
 
   type St = { id: string; name: string; lat: number; lng: number; alt: number | null; com?: string; mun?: string; mc?: boolean; aca?: boolean; slug?: string;
-    t: number | null; t24?: number | null; dt?: number | null; tmax: number | null; tmin: number | null; rain: number | null; wind: number | null; dir: number | null; gust: number | null; hr: number | null; snow: number | null; nova?: number | null; odd?: boolean; inc?: boolean; rinc?: boolean };
+    t: number | null; t24?: number | null; dt?: number | null; tmax: number | null; tmin: number | null; rain: number | null; wind: number | null; dir: number | null; gust: number | null; hr: number | null; snow: number | null; nova?: number | null; dmin?: number | null; dmax?: number | null; cmpA?: number | null; cmpB?: number | null; odd?: boolean; inc?: boolean; rinc?: boolean };
 
   const month = Number(todayMadrid().slice(5, 7));
   const snowSeason = month >= 11 || month <= 5;
@@ -176,7 +178,10 @@ const RADAR_DAYS = radarDays();
   // title: títol de la imatge per a xarxes (segona part en color); unit: unitat a la llegenda de la imatge
   const VARS = [
     { key: 't', label: 'Temperatura', legend: 'Temperatura ara (°C)', title: ['Temperatura', 'ara a Catalunya'], accent: '#c2410c', unit: 'Temperatura (°C)', fmt: (v: number) => num(v), color: fc('t'), steps: [-5, 0, 5, 10, 15, 20, 25, 30, 35], two: true },
-    { key: 'dt', label: 'Variació 24 h', legend: 'Variació en 24 h (°C)', title: ['Variació de temperatura', 'en 24 hores'], accent: '#b91c1c', unit: 'Variació en 24 h (°C)', fmt: (v: number) => signed(v), color: fc('dt'), steps: SCALES.dt.stops.map((s) => s[0]), two: true, diff: true },
+    // Variació: tres variables amb un sol botó (grup) i un selector a sota. cmp: el camp que es compara amb el del dia abans
+    { key: 'dt', label: 'Variació 24 h', grup: 'var', sub: 'Ara', legend: 'Variació en 24 h (°C)', title: ['Variació de temperatura', 'en 24 hores'], accent: '#b91c1c', unit: 'Variació en 24 h (°C)', fmt: (v: number) => signed(v), color: fc('dt'), steps: SCALES.dt.stops.map((s) => s[0]), two: true, diff: true },
+    { key: 'dmin', label: 'Variació de la mínima', grup: 'var', sub: 'Mínima', cmp: 'tmin', legend: 'Variació de la mínima (°C)', title: ['Variació de la mínima', ''], accent: '#0369a1', unit: 'Variació de la mínima (°C)', fmt: (v: number) => signed(v), color: fc('dmin'), steps: SCALES.dt.stops.map((s) => s[0]), two: true, diff: true },
+    { key: 'dmax', label: 'Variació de la màxima', grup: 'var', sub: 'Màxima', cmp: 'tmax', legend: 'Variació de la màxima (°C)', title: ['Variació de la màxima', ''], accent: '#c2410c', unit: 'Variació de la màxima (°C)', fmt: (v: number) => signed(v), color: fc('dmax'), steps: SCALES.dt.stops.map((s) => s[0]), two: true, diff: true },
     { key: 'tmax', label: 'Màxima', legend: "Màxima d'avui (°C)", noun: 'Màxima', u: '°C', t1: 'Temperatura màxima', title: ['Temperatura màxima', "d'avui a Catalunya"], accent: '#c2410c', unit: 'Màxima (°C)', fmt: (v: number) => num(v), color: fc('tmax'), steps: [0, 5, 10, 15, 20, 25, 30, 35], two: true, today: true },
     { key: 'tmin', label: 'Mínima', legend: "Mínima d'avui (°C)", noun: 'Mínima', u: '°C', t1: 'Temperatura mínima', title: ['Temperatura mínima', "d'avui a Catalunya"], accent: '#0369a1', unit: 'Mínima (°C)', fmt: (v: number) => num(v), color: fc('tmin'), steps: [-10, -5, 0, 5, 10, 15, 20, 25], two: true, low: true, today: true },
     { key: 'rain', label: 'Pluja', legend: "Pluja d'avui (mm)", noun: 'Pluja', u: 'mm', t1: 'Pluja', title: ["Pluja d'avui", 'a Catalunya'], accent: '#1d4ed8', unit: 'Pluja (mm)', fmt: (v: number) => num(v), color: (v: number) => (v < rainScale.floor ? '#e2e8f0' : fieldColor('rain', v)), steps: [], today: true },
@@ -223,15 +228,16 @@ const RADAR_DAYS = radarDays();
   const legendOf = (v: any) => (v.today ? `${v.noun} ${per().leg} (${v.u})` : v.legend);
   // Títol de la imatge en parts (què, en tinta; quan, en color), curt: el període ja surt a la data de dalt i el mapa
   // ja diu on és (Oriol, 25/11/2026: "Temperatura mínima de les darreres 24 hores a Catalunya" era massa llarg)
-  const titleOf = (v: any) => (period.kind === 'today' || !v.today ? v.title : [v.t1, per().title]);
+  const titleOf = (v: any) => (v.cmp ? [v.title[0], quinsDies(cmpDay(v))] : period.kind === 'today' || !v.today ? v.title : [v.t1, per().title]);
   // Títol curt de la imatge neta (una línia, el quan en color) i la seva icona: "Temperatura a les 15:30",
   // "Pluja d'avui fins a les 15:30", "Pluja del 18 d'octubre"
   const SHORT_NOW: Record<string, string> = { t: 'Temperatura', wind: 'Vent', hr: 'Humitat', snow: 'Gruix de neu', nova: 'Neu nova en 24 h' };
-  const SHORT_ICON: Record<string, string> = { t: 'temp', dt: 'temp', tmax: 'temp', tmin: 'temp', rain: 'rain', gust: 'wind', wind: 'wind', hr: 'hum', snow: 'snow', nova: 'snow' };
+  const SHORT_ICON: Record<string, string> = { t: 'temp', dt: 'temp', dmin: 'temp', dmax: 'temp', tmax: 'temp', tmin: 'temp', rain: 'rain', gust: 'wind', wind: 'wind', hr: 'hum', snow: 'snow', nova: 'snow' };
   const shortOf = (v: any, when: Date) => {
     const h = hourMadrid(when);
     // La variació diu respecte de quan: "Variació de temperatura respecte d'ahir a les 11:30"
-    const title = v.diff ? ['Variació de temperatura', ` respecte d'ahir a les ${h}`]
+    const title = v.cmp ? [v.title[0], ` ${quinsDies(cmpDay(v))}`]
+      : v.diff ? ['Variació de temperatura', ` respecte d'ahir a les ${h}`]
       : !v.today ? [SHORT_NOW[v.key] ?? v.label, ` a les ${h}`]
       : period.kind === 'today' ? [`${v.noun} d'avui`, ` fins a les ${h}`]
       : period.kind === '1h' ? [`${v.noun} de l'última hora`, ` fins a les ${h}`]
@@ -241,7 +247,8 @@ const RADAR_DAYS = radarDays();
     return { title, icon: SHORT_ICON[v.key] ?? 'temp' };
   };
   // Per a un dia anterior, només les variables del dia; per a l'última hora, només la pluja
-  const allowed = (v: any) => (period.kind === '1h' ? v.key === 'rain' : !past() || !!v.today);
+  // (la variació de la mínima i la màxima és d'un dia sencer respecte d'un altre: avui o un dia anterior)
+  const allowed = (v: any) => (period.kind === '1h' ? v.key === 'rain' : v.cmp ? period.kind === 'today' || period.kind === 'day' : !past() || !!v.today);
   // Estacions de la xarxa que no es mostren en aquest mapa: a Bagà n'hi ha tres molt juntes i només hi deixem la del centre
   const HIDDEN_HERE = new Set(['IBAG65', 'IBAG72']);
 
@@ -604,7 +611,7 @@ const RADAR_DAYS = radarDays();
     if (btn) { btn.disabled = !can; btn.setAttribute('aria-pressed', String(fieldOn && can)); }
     const op = document.getElementById('cmOp') as HTMLInputElement | null;
     if (op) op.disabled = !(fieldOn && can);
-    const t = !can ? 'no disponible' : !fieldOn ? '' : xemaDown || xemaFew() ? 'sense dades de Meteocat' : plain ? 'interpolada entre estacions'
+    const t = !can ? 'no disponible' : !fieldOn ? '' : (cur as any).cmp && cmpState === 'loading' ? 'carregant…' : (cur as any).cmp && cmpState === 'error' ? 'falten les dades del dia abans' : xemaDown || xemaFew() ? 'sense dades de Meteocat' : plain ? 'interpolada entre estacions'
       : radar === 'meteocat' ? 'entre estacions, ajustada amb el radar del Meteocat'
       : radar ? 'entre estacions, ajustada amb el radar'
       : why && (cur as any).snow ? why : why ? `interpolada entre estacions (${why})` : noteFor(cur.key);
@@ -669,6 +676,52 @@ const RADAR_DAYS = radarDays();
   );
 
   let stations: St[] = [];
+  // Fins on arriben les dades (el posa load())
+  let latest: Date | null = null;
+
+  // ---------------------------------------------------------------- la mínima i la màxima respecte del dia abans
+  // Dia que es compara amb el d'abans: el del període o, avui, el d'avui si la mínima (o la màxima) ja s'ha assolit; si
+  // no, el d'ahir (src/scripts/variacio.js, assolida)
+  const cmpDay = (v: any): string => period.kind === 'day' ? period.date : assolida(v.cmp, latest || new Date()) ? todayMadrid() : diaAbans(todayMadrid());
+  let cmpState: 'idle' | 'loading' | 'ok' | 'error' = 'idle';
+  let cmpSeq = 0;
+  // Màxima i mínima de cada estació en un dia anterior, sense les que tenen el dia incomplet. El d'ahir es torna a
+  // demanar al cap de 15 minuts (de matinada encara en poden arribar lectures)
+  const dayCache = new Map<string, { at: number; p: Promise<Map<string, any>> }>();
+  function dayVals(d: string) {
+    const c = dayCache.get(d);
+    if (c && (d < diaAbans(todayMadrid()) || Date.now() - c.at < 15 * 60e3)) return c.p;
+    const p = Promise.all([
+      fetch(`/api/xema/${d}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      archiveFor(d).catch(() => null),
+    ]).then(([x, arx]) => {
+      const m = new Map<string, any>();
+      for (const s of x?.stations || []) if (!s.inc) m.set(s.id, { tmax: s.tmax, tmin: s.tmin });
+      if (!m.size) dayCache.delete(d); // no ha respost: es torna a provar al proper refresc
+      const day = (arx?.days || []).find((q: any) => q.date === d);
+      for (const [id, v] of Object.entries<any>(day?.s || {})) if (!day.susp?.includes(id)) m.set(id, { tmax: v[0], tmin: v[1] });
+      return m;
+    });
+    dayCache.set(d, { at: Date.now(), p });
+    return p;
+  }
+  // Calcula la variació de la variable triada a totes les estacions. Retorna false si mentrestant se n'ha triat una altra
+  async function applyCmp() {
+    const v = cur as any, seq = ++cmpSeq;
+    if (!v.cmp) return true;
+    cmpState = 'loading';
+    const list = stations, a = cmpDay(v);
+    const own = period.kind === 'day' || a === todayMadrid(); // els valors d'aquest dia ja són al mapa
+    const [A, B] = await Promise.all([own ? null : dayVals(a), dayVals(diaAbans(a))]);
+    if (seq !== cmpSeq || cur !== v) return false;
+    for (const s of list) {
+      s.cmpA = (A ? A.get(s.id)?.[v.cmp] : s.inc ? null : (s as any)[v.cmp]) ?? null;
+      s.cmpB = B.get(s.id)?.[v.cmp] ?? null;
+      (s as any)[v.key] = canvi(s.cmpA, s.cmpB);
+    }
+    cmpState = list.some((s) => (s as any)[v.key] != null) ? 'ok' : 'error';
+    return true;
+  }
   const markers = new Map<string, any>();
   // Les estacions del Meteocat amb més de 2 hores sense dades (inc) no compten per a la màxima ni la mínima
   // (i, a la pluja, les que tenen massa lectures que falten: el total quedaria curt)
@@ -692,12 +745,23 @@ const RADAR_DAYS = radarDays();
   function popup(s: St) {
     const rows: [string, string][] = [];
     const add = (label: string, v: number | null, f: (x: number) => string) => v != null && rows.push([label, f(v)]);
+    // Variació de la mínima o la màxima: els dos dies que es comparen, a dalt de tot
+    const cmp = (cur as any).cmp as 'tmin' | 'tmax' | undefined;
+    const cmpToday = cmp && cmpDay(cur) === todayMadrid();
+    if (cmp && val(s) != null) {
+      const nom = cmp === 'tmin' ? 'Mínima' : 'Màxima';
+      add(`${nom} ${period.kind === 'day' ? 'del dia' : cmpToday ? "d'avui" : "d'ahir"}`, s.cmpA ?? null, (v) => `${num(v)} °C`);
+      add(`${nom} ${cmpToday ? "d'ahir" : 'del dia abans'}`, s.cmpB ?? null, (v) => `${num(v)} °C`);
+      add('Variació', val(s), (v) => `${signed(v)} °C`);
+    }
+    // (si el valor d'aquest dia ja hi és, no es repeteix a sota)
+    const dup = (k: string) => cmp === k && val(s) != null && (cmpToday || period.kind === 'day');
     add('Temperatura', s.t, (v) => `${num(v)} °C`);
     add('Fa 24 hores', s.t24 ?? null, (v) => `${num(v)} °C`);
     add('Variació en 24 h', s.dt ?? null, (v) => `${signed(v)} °C`);
     const sf = per().short;
-    add(`Màxima ${sf}`, s.tmax, (v) => `${num(v)} °C`);
-    add(`Mínima ${sf}`, s.tmin, (v) => `${num(v)} °C`);
+    if (!dup('tmax')) add(`Màxima ${sf}`, s.tmax, (v) => `${num(v)} °C`);
+    if (!dup('tmin')) add(`Mínima ${sf}`, s.tmin, (v) => `${num(v)} °C`);
     add(`Pluja ${sf}`, s.rain, (v) => `${num(v)} mm`);
     add('Vent', s.wind, (v) => `${Math.round(v)} km/h ${dirLabel(s.dir)}`.trim());
     add(`Ratxa màx. ${sf}`, s.gust, (v) => `${Math.round(v)} km/h`);
@@ -740,6 +804,7 @@ const RADAR_DAYS = radarDays();
     }
     for (const [id, m] of markers) if (!seen.has(id)) { m.remove(); markers.delete(id); }
     legend();
+    subNote();
     declutter();
     extremes();
     field();
@@ -800,35 +865,80 @@ const RADAR_DAYS = radarDays();
         ? [['Les més baixes', lo], ['Les més altes', hi]]
         : [['Les més altes', hi], ['Les més baixes', lo]]
       : [['Els valors més alts', hi]];
-    box.innerHTML = cards.map(([t, l]) => `<div class="card"><h2>${legendOf(cur)} · ${t}</h2>${(l as St[]).length ? `<ol>${(l as St[]).map(item).join('')}</ol>` : '<p>Ara mateix, enlloc.</p>'}</div>`).join('');
+    box.innerHTML = cards.map(([t, l]) => `<div class="card"><h2>${legendOf(cur)} · ${t}</h2>${(l as St[]).length ? `<ol>${(l as St[]).map(item).join('')}</ol>` : `<p>${(cur as any).cmp ? 'Enlloc.' : 'Ara mateix, enlloc.'}</p>`}</div>`).join('');
   }
 
-  // Botons de variable
+  // Botons de variable. Les que fan grup (la variació) tenen un sol botó i, quan està triat, un selector a sota
   const bar = document.getElementById('cmVars')!;
   const varBtns = new Map<any, HTMLButtonElement>();
-  VARS.forEach((v) => {
+  const subEl = document.getElementById('cmSub')!;
+  const subBtns = new Map<any, HTMLButtonElement>();
+  const byKey = (k: string) => VARS.find((v) => v.key === k) as any;
+  const inGroup = (v: any) => (v.grup ? (VARS as any[]).filter((x) => x.grup === v.grup) : [v]);
+  let lastVar: any = byKey('dt');
+  function pick(v: any) {
+    cur = v;
+    if (v.grup) lastVar = v;
+    snowZoom(!!v.snow);
+    if (v.snow) loadNeu();
+    // La mínima i la màxima es comparen per dies: amb les darreres 24 hores, el període passa a avui
+    if (!allowed(v)) { setPeriod({ kind: 'today' }); return; }
+    syncVars();
+    if (v.cmp) cmpState = 'loading';
+    draw();
+    if (v.cmp && stations.length) applyCmp().then((ok) => { if (ok) draw(); });
+  }
+  for (const v of VARS as any[]) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = v.label;
-    b.setAttribute('aria-pressed', String(v === cur));
-    b.addEventListener('click', () => {
-      cur = v;
-      snowZoom(!!(v as any).snow);
-      if ((v as any).snow) loadNeu();
-      bar.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      draw();
-    });
-    bar.appendChild(b);
-    varBtns.set(v, b);
-  });
-  // Per a un dia anterior només hi ha les variables del dia: les altres es desactiven (i si n'hi havia una, la pluja)
-  function varsForPeriod() {
-    if (!allowed(cur)) { cur = VARS.find((v) => v.key === 'rain')!; snowZoom(false); }
+    b.textContent = v.cmp ? v.sub : v.label;
+    if (!v.cmp) {
+      b.addEventListener('click', () => pick(v.grup ? (allowed(lastVar) ? lastVar : inGroup(v).find(allowed)) || v : v));
+      bar.appendChild(b);
+      varBtns.set(v, b);
+    }
+    if (v.grup) {
+      const s = v.cmp ? b : document.createElement('button');
+      s.type = 'button';
+      s.textContent = v.sub;
+      s.addEventListener('click', () => pick(v));
+      subEl.appendChild(s);
+      subBtns.set(v, s);
+    }
+  }
+  const subTxt = document.createElement('span');
+  subTxt.className = 'cm-when';
+  subTxt.setAttribute('aria-live', 'polite');
+  subEl.appendChild(subTxt);
+  // Què es compara exactament, en una frase
+  function subNote() {
+    const v = cur as any;
+    if (!v.grup) return;
+    if (!v.cmp) { subTxt.textContent = "La temperatura d'ara respecte de la mateixa hora d'ahir"; return; }
+    const nom = (NOM_CAMP as any)[v.cmp], a = cmpDay(v), Nom = nom[0].toUpperCase() + nom.slice(1);
+    subTxt.textContent = period.kind === 'day' ? `${Nom} ${delAl(a, a)} respecte de la del dia abans`
+      : a === todayMadrid() ? `${Nom} d'avui${latest ? `, fins a les ${hourMadrid(latest)},` : ''} respecte de la d'ahir`
+      : `La ${nom} d'avui sortirà ${v.cmp === 'tmin' ? 'al matí' : 'a la tarda'}, quan s'hi hagi arribat. De moment, la d'ahir respecte del dia abans`;
+  }
+  function syncVars() {
     for (const [v, b] of varBtns) {
-      b.disabled = !allowed(v);
-      b.title = allowed(v) ? '' : period.kind === '1h' ? "Per a l'última hora, només la pluja" : 'Només per a avui i les darreres 24 hores';
+      const ok = inGroup(v).some(allowed);
+      b.disabled = !ok;
+      b.title = ok ? '' : period.kind === '1h' ? "Per a l'última hora, només la pluja" : v.grup ? 'Només per a avui, les darreres 24 hores o un altre dia' : 'Només per a avui i les darreres 24 hores';
+      b.setAttribute('aria-pressed', String(inGroup(v).includes(cur)));
+    }
+    subEl.hidden = !(cur as any).grup;
+    for (const [v, b] of subBtns) {
+      b.disabled = !allowed(v) && !(v.cmp && period.kind === '24h');
+      b.title = b.disabled ? 'Només per a avui i les darreres 24 hores' : '';
       b.setAttribute('aria-pressed', String(v === cur));
     }
+  }
+  // Per a un dia anterior només hi ha les variables del dia: les altres es desactiven (i si n'hi havia una, la pluja; si
+  // era la variació, una altra del grup: d'un dia anterior, la de la mínima)
+  function varsForPeriod() {
+    if (!allowed(cur)) { cur = inGroup(cur).find(allowed) || byKey('rain'); snowZoom(false); }
+    syncVars();
   }
 
   // Selector de període. L'adreça porta #24h, #AAAA-MM-DD o #AAAA-MM-DD..AAAA-MM-DD, per poder compartir l'enllaç
@@ -894,13 +1004,13 @@ const RADAR_DAYS = radarDays();
     else if (isDate(h) && h <= yesterday()) setPeriod({ kind: 'day', date: h }, false);
     else if (r) setPeriod(r, false);
     // #variacio: la variació de temperatura en 24 hores
-    else if (h === 'variacio') varBtns.get(VARS.find((v) => v.key === 'dt'))?.click();
+    // (i la de la mínima i la màxima d'un dia per l'altre)
+    else if (/^variacio(-minima|-maxima)?$/.test(h)) pick(byKey(h.endsWith('minima') ? 'dmin' : h.endsWith('maxima') ? 'dmax' : 'dt'));
     // #neu: el gruix de neu (hi porten les adreces antigues de /neu); fora de temporada, la temperatura de sempre
-    else if (h === 'neu') varBtns.get(VARS.find((v) => v.key === 'snow'))?.click();
+    else if (h === 'neu') varBtns.get(byKey('snow'))?.click();
   }
 
   // ---------------------------------------------------------------- versió pública: marca d'aigua, sense desar la imatge
-  let latest: Date | null = null;
   const cmapEl = document.getElementById('cmap')!;
   const internal = INTERNAL;
   if (!internal) {
@@ -962,26 +1072,29 @@ const RADAR_DAYS = radarDays();
         const aca = stations.some((s) => s.aca && shown(s));
         const radarSrc = !hasField ? '' : fieldRaw!.note === 'radar-meteocat' ? 'Servei Meteorològic de Catalunya' : fieldRaw!.note === 'radar' ? 'EUMETNET OPERA (CC BY 4.0)' : '';
         const vb = map.getBounds();
-        const when = latest || new Date();
+        // Variació de la mínima o la màxima: el dia que es compara (si és ahir, la imatge va amb la data d'ahir)
+        const cmpA = (cur as any).cmp ? cmpDay(cur) : '';
+        const cmpAhir = !!cmpA && period.kind === 'today' && cmpA !== todayMadrid();
+        const when = cmpAhir ? new Date(Date.parse(`${cmpA}T22:00:00Z`) - 60e3) : latest || new Date();
         // Capçalera de la imatge quan no és avui
         const day = todayMadrid(when);
         const eyebrow = period.kind === '1h'
           ? `${dayName(day)} ${dayMonth(day)} · de les ${hourMadrid(new Date(when.getTime() - 3600e3))} a les ${hourMadrid(when)}`.toLocaleUpperCase('ca')
           : period.kind === '24h'
           ? `Darreres 24 hores · fins ${dayName(day)} ${dayMonth(day)} a les ${hourMadrid(when)}`.toLocaleUpperCase('ca')
-          : period.kind === 'day' ? `${longDate(period.date)} · dia sencer`.toLocaleUpperCase('ca')
+          : period.kind === 'day' || cmpAhir ? `${longDate(period.kind === 'day' ? period.date : cmpA)} · dia sencer`.toLocaleUpperCase('ca')
           : period.kind === 'range' ? `Període de ${Math.round((Date.parse(period.to) - Date.parse(period.from)) / 864e5) + 1} dies${rangeToday() ? ` · fins avui a les ${hourMadrid(when)}` : ''}`.toLocaleUpperCase('ca') : undefined;
         return {
           key: cur.key,
           when,
           eyebrow,
-          suffix: period.kind === '1h' ? '-1h' : period.kind === '24h' ? '-24h' : period.kind === 'day' ? '-dia' : period.kind === 'range' ? `-des-${period.from}` : '',
+          suffix: period.kind === '1h' ? '-1h' : period.kind === '24h' ? '-24h' : period.kind === 'day' || cmpAhir ? '-dia' : period.kind === 'range' ? `-des-${period.from}` : '',
           // La zona que es veu: si s'hi ha fet zoom, la imatge mostra aquesta zona
           view: { lat0: vb.getSouth(), lat1: vb.getNorth(), lng0: vb.getWest(), lng1: vb.getEast() },
           title: titleOf(cur),
           short: shortOf(cur, when),
           accent: cur.accent,
-          today: !!(cur as any).today,
+          today: !!(cur as any).today || !!(cur as any).cmp,
           stations: list,
           hideOverlap: mode === 'auto',
           // Crèdits: amb els pluviòmetres de l'ACA si n'hi ha a la imatge i, a la neta (que no porta la nota del mapa de
@@ -1225,6 +1338,10 @@ const RADAR_DAYS = radarDays();
       if (xemaDown && list.length && !behind) parts.unshift("Les dades de Meteocat no responen ara mateix (ho tornem a provar d'aquí a un minut)");
       when.classList.toggle('is-warn', xemaDown || behind || !!x?.stale);
       when.textContent = !list.length ? "Ara no s'han pogut carregar les dades. Ho tornem a provar d'aquí a un minut." : parts.join(' · ') || '';
+    }
+    if ((cur as any).cmp) {
+      await applyCmp();
+      if (seq !== loadSeq) return;
     }
     draw();
   }
