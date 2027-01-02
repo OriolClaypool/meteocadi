@@ -10,9 +10,10 @@ import { createCamera, marges } from './camera.js';
 import { at, local } from './hores.js';
 import { altGrid, reach, tempAt, freezing, paintTemp, paintGust, paintRain, windField } from './camps.js';
 import { fieldColor, inkOn, rainClasses } from '../../lib/escales.js';
-import { num, dirLabel, dayName, dayShort } from '../../lib/format.js';
+import { num, dirLabel, dayName, dayShort, dayMonth } from '../../lib/format.js';
 import { noSave } from '../sense-desar.js';
 import { xema } from './xarxes.js';
+import { creaCaptura } from './captura.js';
 
 const H = 3600e3;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -29,6 +30,7 @@ const ICO = {
   neu: 'M2 12h20M12 2v20M20 16l-4-4 4-4M4 8l4 4-4 4M16 4l-4 4-4-4M8 20l4-4 4 4',
   relleu: 'm3 19 6-11 4 6.5 2.5-4L21 19Z',
   play: 'M8 5.5v13l10.5-6.5z', pause: 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z',
+  captura: 'M4 8h3.2L9 5.5h6L16.8 8H20v11H4zM12 16.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z', esq: 'm14 6-6 6 6 6', dre: 'm10 6 6 6-6 6',
   volta: 'M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5',
   mes: 'M12 5v14M5 12h14', menys: 'M5 12h14', tanca: 'M6 6l12 12M18 6 6 18', amunt: 'm6 15 6-6 6 6', avall: 'm6 9 6 6 6-6', dalt: 'M4 17 12 21l8-4-8-4zM12 3v7M9 7l3 3 3-3',
 };
@@ -43,7 +45,7 @@ const LAYERS = [
 ];
 
 // root: on es munta. opts: { base, stations, places, views: [{ name, view, zona }] (dreceres a cada zona; sense view, la d'entrada), sets: [{ key, name, sub, load() → { frames, stations?, now?,
-// snow? } }], zones: [url] (més terreny, a trossos: una carpeta per zona), altres() → resposta de /api/xema (estacions del Meteocat), start: { set, layer }, href(station) }
+// snow? } }], zones: [url] (més terreny, a trossos: una carpeta per zona), altres() → resposta de /api/xema (estacions del Meteocat), start: { set, layer }, href(station), captura: cert si s'hi poden fer imatges (només a l'estudi) }
 export async function mount(root, opts) {
   const { base = '/3d/', stations, places = [], sets, href } = opts;
   root.classList.add('m3');
@@ -52,9 +54,12 @@ export async function mount(root, opts) {
 <div class="m3-labs"></div>
 <div class="m3-top" data-ui="panel"><div class="m3-h"><h1>${esc(opts.title || 'El Cadí-Moixeró en 3D')}</h1><p class="m3-say" aria-live="polite"></p><div class="m3-fil"><div class="m3-vs" role="group" aria-label="Zones" hidden></div><button type="button" class="m3-key" aria-pressed="true" hidden></button></div></div>
 <div class="m3-lay" role="group" aria-label="Capa">${LAYERS.map((l) => `<button type="button" data-l="${l.key}" aria-pressed="false">${ico(l.key)}<span>${l.name}</span></button>`).join('')}</div></div>
-<div class="m3-tools" data-ui="panel"><button type="button" class="m3-comp" data-t="nord" aria-label="Orienta el mapa al nord"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><g><path d="M20 6l5 14H15z" fill="#ff6b57"/><path d="M20 34l5-14H15z" fill="#c9d5e3"/></g></svg></button>
-<button type="button" data-t="mes" aria-label="Apropa">${ico('mes')}</button><button type="button" data-t="menys" aria-label="Allunya">${ico('menys')}</button>
-<button type="button" data-t="dalt" aria-label="Mira-ho des de dalt" aria-pressed="false">${ico('dalt')}</button><button type="button" data-t="volta" aria-label="Fes la volta per les estacions" aria-pressed="false">${ico('volta')}</button></div>
+<div class="m3-dreta"><div class="m3-gira" data-ui="panel" role="group" aria-label="Gira i inclina la càmera">
+<button type="button" data-g="0 1" aria-label="Mira-ho de més amunt">${ico('amunt')}</button><button type="button" data-g="-1 0" aria-label="Gira cap a l’esquerra">${ico('esq')}</button>
+<button type="button" class="m3-comp" data-t="nord" aria-label="Orienta el mapa al nord"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><g><path d="M20 6l5 14H15z" fill="#ff6b57"/><path d="M20 34l5-14H15z" fill="#c9d5e3"/></g></svg></button>
+<button type="button" data-g="1 0" aria-label="Gira cap a la dreta">${ico('dre')}</button><button type="button" data-g="0 -1" aria-label="Mira-ho de més avall">${ico('avall')}</button></div>
+<div class="m3-tools" data-ui="panel"><button type="button" data-t="mes" aria-label="Apropa">${ico('mes')}</button><button type="button" data-t="menys" aria-label="Allunya">${ico('menys')}</button>
+<button type="button" data-t="dalt" aria-label="Mira-ho des de dalt" aria-pressed="false">${ico('dalt')}</button><button type="button" data-t="volta" aria-label="Fes la volta per les estacions" aria-pressed="false">${ico('volta')}</button>${opts.captura ? `<button type="button" data-t="captura" aria-label="Fes una captura del que es veu">${ico('captura')}</button>` : ''}</div></div>
 <div class="m3-leg" data-ui="panel" hidden></div>
 <aside class="m3-card" data-ui="panel" hidden></aside>
 <div class="m3-time" data-ui="panel"><button type="button" class="m3-play" aria-label="Reprodueix les hores">${ico('play', 1)}</button>
@@ -84,8 +89,8 @@ export async function mount(root, opts) {
   fc.width = GW; fc.height = GH;
   const fx = fc.getContext('2d'), img = fx.createImageData(GW, GH);
 
-  let set = null, cur = null, T = 0, layer = opts.start?.layer || 'relleu', sel = null, spot = null, playing = false, tour = 0;
-  let cota = 1600, snowMode = 'real', dirty = true, fieldAt = -1, near = 0;
+  let set = null, cur = null, T = 0, layer = opts.start?.layer || 'relleu', sel = null, spot = null, playing = false, tour = 0, cap = null;
+  let cota = 1600, snowMode = 'real', dirty = true, fieldAt = -1;
   let X = null, xs = [], xOn = true, xMal = false, caixes = [BB], G2 = null; // les altres xarxes i la graella gran per pintar-les
   const list = () => set?.stations || stations;
   const place = (s) => cur?.st?.[s.id] || {};
@@ -101,7 +106,7 @@ export async function mount(root, opts) {
     onMove: (c) => {
       dirty = true;
       quiet = false;
-      if (near !== nearness(c)) zones(c);
+      root.classList.toggle('is-near', c.dist < 6000); // de prop, amb la foto aèria al detall, l'etiqueta no assenyala cap punt
       motor.set({ haze: clamp(c.dist / 8500, 1, 7) });
       $('.m3-comp g').setAttribute('transform', `rotate(${-c.az} 20 20)`);
       $('[data-t=dalt]').setAttribute('aria-pressed', c.pitch > 70);
@@ -142,15 +147,6 @@ export async function mount(root, opts) {
     if (sel) select(null);
     cam.to(v.view ? { ...v.view, dist: v.view.dist * (root.clientWidth < root.clientHeight ? 1.25 : 1) } : home);
   });
-
-  // Zona aproximada de cada estació. De prop, amb la foto aèria al detall, l'etiqueta
-  // ja no assenyala cap punt i només es marca la zona de l'estació triada
-  function nearness(c) { return c.dist < 6000 ? 2 : c.dist < 16000 ? 1 : 0; }
-  function zones(c = cam.state) {
-    near = nearness(c);
-    root.classList.toggle('is-near', near === 2);
-    motor.areas(list() === stations ? stations.filter((s) => s.id === sel || near === 1).map((s) => ({ x: s.x, y: s.y, r: s.r, color: '#ffffff', alpha: s.id !== sel ? 0.14 : near === 2 ? 0.2 : 0.42 })) : []);
-  }
 
   // ---- etiquetes ----
   const els = new Map();
@@ -234,12 +230,14 @@ export async function mount(root, opts) {
   const net = (n) => n.toLowerCase().replace(/’/g, "'").replace(/^(els?|la|les) |^l'/, '');
   function layout() {
     const W = cv.clientWidth, Ht = cv.clientHeight, c = cam.state, boxes = [];
-    const top = 4, bot = Ht;
-    root.classList.toggle('is-far', c.dist > (W < 720 ? 15000 : 34000));
+    const peuCap = cap?.caixes(), top = 4, bot = peuCap ? peuCap[1][1] - 34 : Ht; // a les captures, cap estació a sobre del peu
+    root.classList.toggle('is-far', c.dist > (cap ? 44000 : W < 720 ? 15000 : 34000));
     // Res no queda a sota dels plafons
     const o = cv.getBoundingClientRect();
-    for (const q of [leg, card, $('.m3-tools'), $('.m3-lay'), $('.m3-h h1'), say, key, zv]) if (!q.hidden) { const b = q.getBoundingClientRect(); if (b.width) boxes.push([b.left - o.left, b.top - o.top, b.right - o.left, b.bottom - o.top]); }
-    const free = (x0, y0, x1, y1) => !boxes.some((b) => x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]);
+    for (const q of [leg, card, $('.m3-gira'), $('.m3-tools'), $('.m3-lay'), $('.m3-h h1'), say, key, zv]) if (!q.hidden) { const b = q.getBoundingClientRect(); if (b.width) boxes.push([b.left - o.left, b.top - o.top, b.right - o.left, b.bottom - o.top]); }
+    if (cap) boxes.push(...peuCap);
+    const dins = (x0, x1) => !cap || (x0 > 6 && x1 < W - 6); // a les captures, cap etiqueta tallada per la vora
+    const free = (x0, y0, x1, y1) => dins(x0, x1) && !boxes.some((b) => x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]);
     const alive = new Set([...list(), ...xList()].map((s) => s.id));
     const ull = (s) => { const p = motor.project(s.x, s.y, null); return p.visible ? p : { ...p, visible: motor.project(s.x, s.y, motor.altitude(s.x, s.y) + 60).visible }; }; // una roca petita no amaga l'estació
     const st = list().map((s) => ({ s, k: s.id, p: ull(s) }));
@@ -248,10 +246,12 @@ export async function mount(root, opts) {
     const posa = (k, p, base) => {
       const e = els.get(k);
       if (!e) return;
-      const on = (p.visible || k === sel) && p.davant !== false && p.sx > -40 && p.sx < W + 40 && p.sy > top && p.sy < bot + 30;
+      const on = !(cap && e.b.classList.contains('is-off')) && (p.visible || k === sel) && p.davant !== false && p.sx > -40 && p.sx < W + 40 && p.sy > top && p.sy < bot + 30;
       e.b.style.display = on ? '' : 'none';
       if (!on) return;
-      if (!e.w || e.far !== root.classList.contains('is-far')) { e.b.classList.remove('is-dot'); e.w = e.b.offsetWidth; e.h = e.b.offsetHeight; e.far = root.classList.contains('is-far'); }
+      e.b.classList.toggle('is-sel', k === sel);
+      if (!e.w || e.sel !== (k === sel) || e.far !== root.classList.contains('is-far')) {
+        e.sel = k === sel; e.b.classList.remove('is-dot'); e.w = e.b.offsetWidth; e.h = e.b.offsetHeight; e.far = root.classList.contains('is-far'); }
       let ok = -1;
       for (const lv of [e.lv, 0, 1, 2, 3, 4]) {
         const y = p.sy - base - lv * (e.h + 4);
@@ -259,9 +259,9 @@ export async function mount(root, opts) {
       }
       const dot = ok < 0;
       e.b.classList.toggle('is-dot', dot);
-      e.b.classList.toggle('is-sel', k === sel);
       e.lv = dot ? 0 : ok;
       const stem = dot ? 0 : base + ok * (e.h + 4);
+      e.x = p.sx; e.y = p.sy; e.stem = stem;
       e.b.style.setProperty('--s', `${stem}px`);
       e.b.style.transform = `translate(${p.sx.toFixed(1)}px,${(p.sy - stem).toFixed(1)}px) translate(-50%,-100%)`;
       if (!dot) boxes.push([p.sx - e.w / 2, p.sy - stem - e.h, p.sx + e.w / 2, p.sy - stem]);
@@ -287,12 +287,13 @@ export async function mount(root, opts) {
       }
       e.b.style.display = on ? '' : 'none';
       if (!on) continue;
+      e.x = p.sx; e.y = p.sy;
       e.b.style.transform = `translate(${p.sx.toFixed(1)}px,${(p.sy - 5).toFixed(1)}px) translate(-50%,-100%)`;
       boxes.push([p.sx - e.w / 2, p.sy - e.h - 5, p.sx + e.w / 2, p.sy - 5]);
     }
     if (spot) {
       const e = els.get('spot'), p = motor.project(spot.x, spot.y, spot.z);
-      if (e) { e.b.style.display = p.visible ? '' : 'none'; e.b.style.transform = `translate(${p.sx.toFixed(1)}px,${p.sy.toFixed(1)}px) translate(-50%,-100%)`; }
+      if (e) { e.x = p.sx; e.y = p.sy; e.b.style.display = p.visible ? '' : 'none'; e.b.style.transform = `translate(${p.sx.toFixed(1)}px,${p.sy.toFixed(1)}px) translate(-50%,-100%)`; }
     }
     return far;
   }
@@ -381,7 +382,6 @@ export async function mount(root, opts) {
       on = mx >= 0.1 && (g2 ? paintRain(g2.img, g2.grid, g2.mask, q, mx) : paintRain(img, grid, mask, q, mx));
     }
     if (on) { if (g2) g2.x.putImageData(g2.img, 0, 0); else fx.putImageData(img, 0, 0); motor.field({ source: g2 ? g2.c : fc, bbox: g2 ? g2.bbox : BB, opacity: { temp: 0.5, vent: 0.34, pluja: 0.6 }[layer] }); } else motor.field(null);
-    zones();
     texts();
     xTexts();
     speak(fz);
@@ -414,6 +414,19 @@ export async function mount(root, opts) {
     return d > 1 ? (aa * b - a * ab) / d : b / w;
   }
   let legKey = '';
+  // Colors i valors de la capa que es mira: [[text, color]…]
+  function escala() {
+    if (layer === 'pluja') {
+      const mx = Math.max(0, ...list().map((s) => place(s).a ?? 0), ...(ampliat()?.lluny || []).map((s) => s.a ?? 0));
+      return { bands: rainClasses(mx).steps.map((v) => [String(v).replace('.', ','), fieldColor('rain', v)]), unitat: 'mm' };
+    }
+    if (layer === 'vent') return { bands: [0, 10, 20, 30, 40, 55, 70, 90].map((v) => [String(v), fieldColor('gust', v)]), unitat: 'km/h' };
+    if (layer !== 'temp') return null;
+    const v = [...temps().map((q) => q.v), ...(xViu() ? xs.map((s) => s.t).filter((t) => t != null) : [])];
+    if (!v.length) return null;
+    const pas = [2, 3, 4, 5, 10].find((p) => Math.ceil(Math.max(...v) / p) - Math.floor(Math.min(...v) / p) <= 7) || 10, a = Math.floor(Math.min(...v) / pas), b = Math.max(a + 1, Math.ceil(Math.max(...v) / pas));
+    return { bands: Array.from({ length: b - a + 1 }, (_, i) => [num((a + i) * pas, 0), fieldColor('t', (a + i) * pas)]), unitat: '°C' };
+  }
   function legend(p, fz) {
     leg.hidden = layer === 'relleu';
     if (layer === 'temp') {
@@ -437,10 +450,8 @@ ${f.length ? `<path d="M${f.join('L')}" fill="none" stroke="#fff" stroke-width="
 <label${snowMode === 'cota' ? '' : ' hidden'}><span>Cota de neu <b>${mil(cota)} m</b></span><input type="range" id="m3cota" min="700" max="2500" step="50" value="${cota}"></label>`;
       return;
     }
-    let bands;
     if (layer === 'pluja') {
-      const mx = Math.max(0, ...list().map((s) => place(s).a ?? 0)), { steps } = rainClasses(Math.max(mx, ...(ampliat()?.lluny || []).map((s) => s.a ?? 0)));
-      bands = steps.map((v) => [String(v).replace('.', ','), fieldColor('rain', v)]);
+      const { bands } = escala();
       const k = `pluja${bands.length}`;
       if (legKey === k) return;
       legKey = k;
@@ -448,7 +459,7 @@ ${f.length ? `<path d="M${f.join('L')}" fill="none" stroke="#fff" stroke-width="
     } else if (layer === 'vent') {
       if (legKey === 'vent') return;
       legKey = 'vent';
-      leg.innerHTML = `<div class="m3-bar">${[0, 10, 20, 30, 40, 55, 70, 90].map((v) => `<span style="--c:${fieldColor('gust', v)}">${v}</span>`).join('')}</div><small>km/h, ratxa</small>`;
+      leg.innerHTML = `<div class="m3-bar">${escala().bands.map((b) => `<span style="--c:${b[1]}">${b[0]}</span>`).join('')}</div><small>km/h, ratxa</small>`;
     }
   }
   leg.addEventListener('click', (e) => {
@@ -526,7 +537,7 @@ ${none ? `<p class="m3-off">${viu || !set?.live || !X?.fi ? 'Sense dades en aque
   function clearSpot() { spot = null; const e = els.get('spot'); if (e) { e.b.remove(); els.delete('spot'); } }
   function tap(x, y, hit) {
     const k = hit?.closest?.('.m3-lab')?.dataset.k;
-    if (k && !k.startsWith('p:') && k !== 'spot') { select(k); return; }
+    if (k && !k.startsWith('p:') && k !== 'spot') { select(k, { move: !cap }); return; }
     const p = motor.pick(x, y);
     if (sel) { sel = null; card.hidden = true; root.classList.remove('has-card'); }
     clearSpot();
@@ -679,12 +690,40 @@ ${none ? `<p class="m3-off">${viu || !set?.live || !X?.fi ? 'Sense dades en aque
     if (!t) return;
     if (t === 'volta') { if (tour) stopTour(); else startTour(); return; }
     stopTour();
-    if (t === 'nord') cam.to({ az: 0 }, 600);
+    if (t === 'captura') captura.obre();
     else if (t === 'mes') cam.zoomBy(0.62);
     else if (t === 'menys') cam.zoomBy(1.6);
     else if (t === 'dalt') cam.to(cam.state.pitch > 70 ? { pitch: 24 } : { pitch: 86, dist: Math.max(cam.state.dist, 26000) }, 900);
   });
-  root.addEventListener('keydown', (e) => { if (e.key === 'Escape') { stopTour(); if (sel || spot) { clearSpot(); select(null); } } });
+  // Comandament de girar i inclinar: mentre es prem, la càmera es mou; amb un toc curt, un pas
+  const gira = $('.m3-gira');
+  let gt = null;
+  const passa = (a, p) => cam.turnBy(a * 22.5, p * 9);
+  gira.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('[data-g]');
+    if (!b || e.button) return;
+    const [a, p] = b.dataset.g.split(' ').map(Number);
+    stopTour();
+    b.setPointerCapture(e.pointerId);
+    gt = { a, p, t: performance.now(), az: cam.state.az, pitch: cam.state.pitch };
+    cam.gira(a * 48, p * 26);
+  });
+  const deixa = () => {
+    if (!gt) return;
+    const g = gt, c = cam.state;
+    gt = null;
+    cam.stop();
+    if (performance.now() - g.t < 220) cam.to({ az: g.az + g.a * 22.5, pitch: clamp(g.pitch + g.p * 9, 6, 88), x: c.x, y: c.y }, 380);
+  };
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) gira.addEventListener(t, deixa);
+  gira.addEventListener('click', (e) => {
+    if (e.target.closest('[data-t=nord]')) { stopTour(); cam.to({ az: 0 }, 600); return; }
+    const b = e.target.closest('[data-g]');
+    if (b && e.detail === 0) passa(...b.dataset.g.split(' ').map(Number)); // amb el teclat
+  });
+  root.addEventListener('keydown', (e) => { if (e.key === 'Escape') {
+    if (cap) { captura.tanca(); return; }
+    stopTour(); if (sel || spot) { clearSpot(); select(null); } } });
 
   // ---- bucle: només dibuixa quan alguna cosa es mou ----
   let last = 0, seen = true;
@@ -705,10 +744,31 @@ ${none ? `<p class="m3-off">${viu || !set?.live || !X?.fi ? 'Sense dades en aque
     last = t;
     motor.render(live ? dt : 0);
     layout();
+    cap?.pinta();
   }
   let raf = 0;
-  const ro = new ResizeObserver(() => { root.style.setProperty('--tb', `${$('.m3-time').offsetHeight}px`); motor.resize(); for (const e of els.values()) e.w = 0; drawTrack(); dirty = true; });
-  ro.observe(root);
+  const mida = () => { if (cap) { cap.mida(); return; } root.style.setProperty('--tb', `${$('.m3-time').offsetHeight}px`); motor.resize(); for (const e of els.values()) e.w = 0; drawTrack(); dirty = true; };
+  new ResizeObserver(mida).observe(root);
+
+  // ---- captures: la imatge per a xarxes del que es veu (només a l'estudi) ----
+  const TITOL = { temp: 'Temperatura', vent: 'Ratxes de vent', pluja: 'Pluja acumulada', neu: 'Neu' };
+  function peu() {
+    const c = cam.state, lluny = !(c.x > BB[0] && c.x < BB[2] && c.y > BB[1] && c.y < BB[3]) || c.dist > 26000, fc = cur?.fc || set.fc, temps = layer !== 'relleu' && layer !== 'neu';
+    return `Terreny: ICGC${lluny ? ', IGN i Govern d’Andorra (CC BY 4.0), IGN-F' : ' (CC BY 4.0)'} i Copernicus${xList().length && xViu() ? '. Dades: Meteocadí i Meteocat' : ''}${temps && fc ? '. Previsió: Open-Meteo' : ''}`;
+  }
+  const captura = opts.captura && creaCaptura({
+    root, cv, labs, motor, cam, ico,
+    dibuixa: () => { motor.render(0); layout(); },
+    etiquetes: () => [...els].filter(([, e]) => e.b.style.display !== 'none' && !e.b.classList.contains('is-dot')).map(([k, e]) => ({ k, e, sel: k === sel })),
+    text() {
+      const { day, h, m } = local(T), n = dayName(day), quan = `${n[0].toUpperCase()}${n.slice(1)} ${dayMonth(day)}, ${h}.${String(Math.floor(m / 10) * 10).padStart(2, '0')} h`;
+      const fix = layer === 'relleu' || layer === 'neu', nostra = list().some((s) => { const e = els.get(s.id); return e && e.b.style.display !== 'none'; });
+      return { titol: TITOL[layer] || opts.title, quan: fix ? '' : `${quan}${cur?.fc || set.fc ? ', previsió' : ''}`, frase: fix || nostra ? say.textContent : '', escala: escala(), peu: peu() };
+    },
+    nom() { const { day, h, m } = local(T); return `meteocadi-3d-${layer}-${day}-${String(h).padStart(2, '0')}${String(m).padStart(2, '0')}`; },
+    obert(c) { stopTour(); play(false); cap = c; for (const e of els.values()) e.w = 0; if (!c) mida(); dirty = true; },
+    brut: () => { dirty = true; },
+  });
 
   setLayer(layer);
   await use(opts.start?.set || sets[0].key, opts.start?.t);
@@ -716,5 +776,5 @@ ${none ? `<p class="m3-off">${viu || !set?.live || !X?.fi ? 'Sense dades en aque
   $('.m3-load').remove();
   const zona = Promise.all([opts.zones && amplia().catch((e) => console.warn('zona', e)), altres()]);
   if (!opts.manual) raf = requestAnimationFrame(frame);
-  return { motor, cam, zona, use, setLayer, select, go, play, tap, home, draw(dt = 0) { motor.render(dt); layout(); }, get state() { return { set: set?.key, layer, T, sel }; }, get span() { return span(); }, snow(mode, c) { snowMode = mode; if (c) cota = c; legKey = ''; scene(); } };
+  return { motor, cam, zona, captura, use, setLayer, select, go, play, tap, home, draw(dt = 0) { motor.render(dt); layout(); }, get state() { return { set: set?.key, layer, T, sel }; }, get span() { return span(); }, snow(mode, c) { snowMode = mode; if (c) cota = c; legKey = ''; scene(); } };
 }

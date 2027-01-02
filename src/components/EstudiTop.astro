@@ -1,7 +1,7 @@
 ---
-// Capçalera de les eines internes de l'estudi: les tres plantilles d'imatge (/estudi), el mapa de Catalunya (/estudi/mapa),
+// Capçalera de les eines internes de l'estudi: les tres plantilles d'imatge (/estudi), el mapa de Catalunya (/estudi/mapa), el mapa 3D amb les captures (/estudi/3d),
 // el radar (/estudi/radar), els models (/estudi/models) i l'explorador de dades de les estacions (/estudi/dades).
-interface Props { current: 'app' | 'mapa' | 'radar' | 'models' | 'dades' }
+interface Props { current: 'app' | 'mapa' | '3d' | 'radar' | 'models' | 'dades' }
 const { current } = Astro.props;
 const TPL = [
   ['previsio', 'Previsió'],
@@ -18,7 +18,7 @@ const TPL = [
     {current === 'app'
       ? TPL.map(([k, label], i) => <button role="tab" data-tpl={k} aria-selected={i === 0 ? 'true' : 'false'}>{label}</button>)
       : TPL.map(([k, label]) => <a href={`/estudi#${k}`}>{label}</a>)}
-    {[['mapa', 'Mapa'], ['radar', 'Radar'], ['models', 'Models'], ['dades', 'Dades']].map(([k, label]) => (current === k ? <a href={`/estudi/${k}`} aria-current="page">{label}</a> : <a href={`/estudi/${k}`}>{label}</a>))}
+    {[['mapa', 'Mapa'], ['3d', 'Mapa 3D'], ['radar', 'Radar'], ['models', 'Models'], ['dades', 'Dades']].map(([k, label]) => (current === k ? <a href={`/estudi/${k}`} aria-current="page">{label}</a> : <a href={`/estudi/${k}`}>{label}</a>))}
   </nav>
   {current === 'app' && <span class="st-save" id="saveStatus" role="status"></span>}
 </header>

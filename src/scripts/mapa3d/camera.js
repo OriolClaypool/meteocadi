@@ -2,7 +2,7 @@
 // La càmera mira sempre un punt del terreny (x, y) des d'una distància (dist), un rumb (az, graus des del nord) i una
 // inclinació (pitch, graus per sota de l'horitzó). El motor (motor.js) només en rep la posició.
 //
-// Ratolí: arrossegar mou el mapa; amb el botó dret (o Ctrl) gira i inclina; la roda apropa cap al cursor.
+// Ratolí: arrossegar mou el mapa; amb el botó dret o el del mig (o Maj, o Ctrl) gira i inclina; la roda apropa cap al cursor.
 // Dits: un mou el mapa; dos l'apropen i el giren, i si pugen o baixen junts, l'inclinen.
 // Teclat (amb el focus al mapa): fletxes, + i -, i Maj amb les fletxes per girar i inclinar.
 const RAD = Math.PI / 180;
@@ -36,7 +36,7 @@ export function createCamera(el, motor, { bounds, start, fov = 38, minDist = 150
   let rects = typeof bounds[0] === 'number' ? [bounds] : bounds; // on pot ser el punt que es mira: un o més rectangles que es toquen
   const EX = motor.EX || 1; // exageració vertical del motor
   let z = motor.altitude(cam.x, cam.y) || 0;
-  let fly = null, spin = 0, vel = null, raf = 0, last = 0;
+  let fly = null, spin = 0, tilt = 0, vel = null, raf = 0, last = 0;
 
   // La càmera no travessa mai el terreny: si hi queda massa a prop, s'aixeca
   function apply() {
@@ -77,8 +77,9 @@ export function createCamera(el, motor, { bounds, start, fov = 38, minDist = 150
       cam.pitch = fly.a.pitch + (fly.b.pitch - fly.a.pitch) * k;
       cam.dist = Math.exp(Math.log(fly.a.dist) + Math.log(fly.b.dist / fly.a.dist) * k) + fly.lift * Math.sin(Math.PI * k);
       if (t >= 1) { const done = fly.done; fly = null; done?.(true); } else more = true;
-    } else if (spin) {
+    } else if (spin || tilt) {
       cam.az += spin * dt;
+      cam.pitch = clamp(cam.pitch + tilt * dt, 6, 88);
       more = true;
     } else if (vel) {
       const f = Math.exp(-dt * 5);
@@ -103,7 +104,7 @@ export function createCamera(el, motor, { bounds, start, fov = 38, minDist = 150
   }
   function stop() {
     if (fly) { const done = fly.done; fly = null; done?.(false); }
-    spin = 0;
+    spin = tilt = 0;
     vel = null;
   }
   const user = () => { stop(); onUser?.(); };
@@ -138,7 +139,8 @@ export function createCamera(el, motor, { bounds, start, fov = 38, minDist = 150
   // ---- ratolí i dits ----
   const pts = new Map();
   let hit = null, mode = '', moved = 0, down = null, two = null, pinched = false, trail = [];
-  const at = (e) => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  // Punt del llenç, encara que es vegi a una altra mida (mode de captura)
+  const at = (e) => { const c = motor.canvas, r = c.getBoundingClientRect(), k = c.clientWidth / r.width || 1; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k]; };
   const pair = () => {
     const [a, b] = [...pts.values()];
     return { cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]), a: Math.atan2(b[1] - a[1], b[0] - a[0]) / RAD };
@@ -151,7 +153,7 @@ export function createCamera(el, motor, { bounds, start, fov = 38, minDist = 150
     user();
     trail = [];
     if (pts.size === 1) {
-      mode = e.button === 2 || e.ctrlKey || e.metaKey ? 'turn' : 'pan';
+      mode = e.button === 2 || e.button === 1 || e.shiftKey || e.ctrlKey || e.metaKey ? 'turn' : 'pan';
       moved = 0;
       down = { t: performance.now(), p: at(e), button: e.button };
       if (mode === 'pan') hold(down.p);
@@ -262,13 +264,15 @@ export function createCamera(el, motor, { bounds, start, fov = 38, minDist = 150
   apply();
   return {
     get state() { return { ...cam }; },
-    get busy() { return !!(fly || spin || pts.size); },
+    get busy() { return !!(fly || spin || tilt || pts.size); },
     to, stop, apply,
     bounds(r) { rects = r; },
     set(v) { stop(); Object.assign(cam, v); z = motor.altitude(cam.x, cam.y) ?? z; apply(); },
     zoomBy(f) { return to({ dist: cam.dist * f }, 350); },
     turnBy(da, dp = 0) { return to({ az: cam.az + da, pitch: clamp(cam.pitch + dp, 6, 88) }, 450); },
     // Gira a poc a poc al voltant del punt que es mira (graus per segon)
+    // El mateix, però ho mana qui mira (comandament de girar): també inclina, i encara que demani menys moviment
+    gira(az, pitch) { stop(); spin = az; tilt = pitch; tick(); },
     orbit(speed) { stop(); spin = still ? 0 : speed; tick(); },
   };
 }
