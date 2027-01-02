@@ -30,6 +30,8 @@ export const FIELD = {
   // Variació en 24 hores: s'interpola tal com és, sense l'altitud (la diferència ja en treu l'efecte). flat: la classe
   // neutra (de −1 a +1) va d'un sol color, sense acostar-se al taronja de la següent
   dt: { stops: DSTOP, alpha: 0.94, step: true, flat: -1 },
+  dmin: { stops: DSTOP, alpha: 0.94, step: true, flat: -1 },
+  dmax: { stops: DSTOP, alpha: 0.94, step: true, flat: -1 },
   tmax: { stops: TSTOP, alpha: 0.66, dem: true },
   tmin: { stops: TSTOP, alpha: 0.66, dem: true },
   rain: { stops: RSTOP, alpha: 0.94, min: 0.1, maxKm: 35, log: true, step: true },

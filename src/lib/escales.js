@@ -48,7 +48,9 @@ export const DSTOP = [[-20, 74, 10, 120], [-15, 30, 27, 140], [-10, 20, 75, 215]
 
 // stops i si la variable va per classes (step) o en degradat
 export const SCALES = {
-  t: { stops: TSTOP }, dt: { stops: DSTOP, step: true }, tmax: { stops: TSTOP }, tmin: { stops: TSTOP },
+  t: { stops: TSTOP }, tmax: { stops: TSTOP }, tmin: { stops: TSTOP },
+  // Variació de la temperatura d'ara, de la mínima i de la màxima respecte del dia abans
+  dt: { stops: DSTOP, step: true }, dmin: { stops: DSTOP, step: true }, dmax: { stops: DSTOP, step: true },
   rain: { stops: RSTOP, step: true },
   gust: { stops: WSTOP }, wind: { stops: WSTOP },
   hr: { stops: HSTOP },

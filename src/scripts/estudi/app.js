@@ -4,10 +4,10 @@
 import { STATIONS, shortName } from '../../lib/stations.js';
 import { todayMadrid, hourMadrid, dayMonth, parseDay } from '../../lib/format.js';
 import { archiveFor } from '../arxiu-dades.js';
-import { loadHours, variacio24 } from '../variacio.js';
+import { loadHours, variacio24, assolida, canvi, diaAbans, quinsDies, NOM_CAMP } from '../variacio.js';
 import { periodRows } from './periode.js';
 import {
-  loadFonts, loadIcons, drawResum, drawRanking, drawRankingWide, drawNeu, drawPrevisioTauler, WIDE, POST, drawPrevisio, layoutPrevisio, rankSentence, capFirst, WEATHER, PHENOMENA,
+  loadFonts, loadIcons, drawResum, drawRanking, drawRankingWide, drawNeu, drawPrevisioTauler, WIDE, POST, drawPrevisio, layoutPrevisio, rankSentence, isVar as esVar, varCamp, capFirst, WEATHER, PHENOMENA,
 } from './draw.js';
 import { NEU, lleugera } from '../../lib/neu/estacions.js';
 import { groupsOf, mostSnow, snowFill, depthFill, usefulSensors, thousands } from '../../lib/neu/neu.js';
@@ -159,9 +159,11 @@ export async function startEstudi() {
   };
   const catMode = () => tpl === 'ranquing' && rankNet === 'cat';
   // Temperatura d'ara: només amb les dades d'avui (la darrera lectura)
-  const isAra = () => rankVar === 'ara' || rankVar === 'arafred' || isVar();
-  // Variació en 24 hores: 'puja' (primer on més ha pujat) o 'baixa'
-  const isVar = () => rankVar === 'puja' || rankVar === 'baixa';
+  const isAra = () => rankVar === 'ara' || rankVar === 'arafred' || (isVar() && !varCamp(rankVar));
+  // Variació: 'puja' (primer on més ha pujat) o 'baixa', de la temperatura d'ara o, amb "min" o "max" al final, de la
+  // mínima o la màxima respecte de la del dia abans (rankCmp)
+  const isVar = () => esVar(rankVar);
+  let rankCmp = 'ara';
   // "20:30" → "a les 20:30"; "01:05" → "a la 1:05"
   const aLaHora = (t) => { const h = t.replace(/^0(?=\d)/, ''); return h.startsWith('1:') ? `a la ${h}` : `a les ${h}`; };
   let rankOrder = 'calor';
@@ -285,9 +287,34 @@ export async function startEstudi() {
   // Retorna { date, kind, time, rows, note }
   async function dayData() {
     if (choice === 'range' && tpl === 'ranquing') return rangeData();
-    if (catMode()) return xemaData();
-    return mcDayData(choice, choice === 'altre' ? $('otherDate').value : null);
+    const d = catMode() ? await xemaData() : await mcDayData(choice, choice === 'altre' ? $('otherDate').value : null);
+    return tpl === 'ranquing' && varCamp(rankVar) ? withPrev(d) : d;
   }
+
+  // Variació de la mínima i la màxima: s'hi afegeixen les del dia abans (dmin i dmax; sense les dels dies incomplets)
+  async function withPrev(d) {
+    const camp = varCamp(rankVar);
+    const prev = diaAbans(d.date);
+    const own = async () => (await mcDayData('altre', prev).then((p) => (p.date === prev ? p.rows : []))) || [];
+    const before = catMode()
+      ? [...((await getXema(`/api/xema/${prev}`, prev >= diaAbans(todayMadrid()))).stations || []).map((s) => ({ id: s.id, max: s.tmax, min: s.tmin, susp: !!s.inc })), ...(await own().catch(() => []))]
+      : await own();
+    const by = new Map(before.filter((r) => !r.susp).map((r) => [r.id, r]));
+    const rows = d.rows.map((r) => {
+      const b = r.susp ? null : by.get(r.id);
+      return { ...r, dmin: b ? canvi(r.min, b.min) : null, dmax: b ? canvi(r.max, b.max) : null };
+    });
+    let note = `${d.note ? `${d.note} ` : ''}Es compara amb el dia abans, de mitjanit a mitjanit.`;
+    if (d.kind === 'avui' && !assolida(camp, dataEnd(d))) note += ` Atenció: la ${NOM_CAMP[camp]} d'avui encara no s'ha assolit${camp === 'tmax' ? ' (espera a la tarda o tria "Ahir")' : ''}.`;
+    return { ...d, rows: rows.some((r) => r[camp === 'tmin' ? 'dmin' : 'dmax'] != null) ? rows : [], note };
+  }
+  // Fins quan arriben les dades d'avui: l'hora de la darrera lectura (time, "HH:MM")
+  const dataEnd = (d) => {
+    const now = new Date();
+    if (!d.time) return now;
+    const min = (t) => Number(t.slice(0, -3)) * 60 + Number(t.slice(-2));
+    return new Date(now.getTime() - ((min(hourMadrid(now)) - min(d.time) + 1440) % 1440) * 60e3);
+  };
 
   // Les estacions pròpies d'un dia (ahir, avui en directe o un altre dia de l'arxiu)
   async function mcDayData(choice, other) {
@@ -403,7 +430,8 @@ export async function startEstudi() {
       if (sentence.key !== key) sentence = { key, text: rankSentence(d.rows, rankVar, net), edited: false };
       if ($('sentence').value !== sentence.text) $('sentence').value = sentence.text;
       // Variació: a la completa, l'hora va a la línia de la data (el títol no hi cabria)
-      const when = isVar() && d.time ? (rankSty === 'net' ? `respecte d'ahir ${aLaHora(d.time)}` : 'en 24 hores') : isAra() && d.time ? aLaHora(d.time) : d.kind === 'ahir' ? "d'ahir" : d.kind === 'avui' ? "d'avui" : d.kind === '24h' ? 'de les darreres 24 h' : d.kind === 'range' ? delAl(d.from, d.to) : delDia(d.date);
+      const camp = varCamp(rankVar);
+      const when = camp ? (rankSty === 'net' ? quinsDies(d.date) : d.kind === 'avui' ? "respecte d'ahir" : 'respecte del dia abans') : isVar() && d.time ? (rankSty === 'net' ? `respecte d'ahir ${aLaHora(d.time)}` : 'en 24 hores') : isAra() && d.time ? aLaHora(d.time) : d.kind === 'ahir' ? "d'ahir" : d.kind === 'avui' ? "d'avui" : d.kind === '24h' ? 'de les darreres 24 h' : d.kind === 'range' ? delAl(d.from, d.to) : delDia(d.date);
       (rankFmt === 'wide' ? drawRankingWide : drawRanking)(ctx, { date: d.date, from: d.from, to: d.to, days: d.kind === 'range' ? spanDays(d.from, d.to) : 1, when, variable: rankVar, rows: d.rows, sentence: sentence.text, net, kind: d.kind, time: d.time, fmt: rankFmt, clean: rankSty === 'net' });
     }
     lastData = d;
@@ -762,7 +790,9 @@ export async function startEstudi() {
     b.addEventListener('click', () => {
       choice = b.dataset.choice;
       document.querySelectorAll('[data-choice]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      if (choice !== 'avui' && isAra()) { rankVar = 'max'; syncVar(); }
+      // La variació d'un altre dia és la de la mínima o la màxima; de 24 hores o de diversos dies no n'hi ha
+      if (isVar() && (choice === 'ahir' || choice === 'altre')) { if (rankCmp === 'ara') rankCmp = 'min'; rankVar = byOrder('variacio'); syncVar(); }
+      else if ((choice !== 'avui' && isAra()) || (isVar() && choice !== 'avui')) { rankVar = 'max'; syncVar(); }
       $('otherDate').hidden = choice !== 'altre';
       if (choice === 'altre' && !$('otherDate').value) $('otherDate').value = addDays(todayMadrid(), -2);
       $('rangeBox').hidden = choice !== 'range';
@@ -816,12 +846,14 @@ export async function startEstudi() {
     $('rangeBox').hidden = choice !== 'range';
   }
   // La temperatura d'ara i la variació tenen dos ordres (rankOrder)
-  const byOrder = (v) => (v === 'ara' ? (rankOrder === 'fred' ? 'arafred' : 'ara') : v === 'variacio' ? (rankOrder === 'fred' ? 'baixa' : 'puja') : v);
+  const byOrder = (v) => (v === 'ara' ? (rankOrder === 'fred' ? 'arafred' : 'ara') : v === 'variacio' ? (rankOrder === 'fred' ? 'baixa' : 'puja') + (rankCmp === 'ara' ? '' : rankCmp) : v);
   function syncVar() {
     const ara = isAra();
     const group = isVar() ? 'variacio' : ara ? 'ara' : rankVar;
     document.querySelectorAll('[data-var]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.var === group)));
-    $('rankOrder').hidden = !ara;
+    $('rankOrder').hidden = !ara && !isVar();
+    $('rankCmp').hidden = !isVar();
+    document.querySelectorAll('[data-cmp]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.cmp === rankCmp)));
     document.querySelectorAll('[data-order]').forEach((x) => {
       x.setAttribute('aria-pressed', String(x.dataset.order === rankOrder));
       const hot = x.dataset.order === 'calor';
@@ -832,6 +864,24 @@ export async function startEstudi() {
     b.addEventListener('click', () => {
       rankVar = byOrder(b.dataset.var);
       if (isAra() && choice !== 'avui') setChoice('avui');
+      else if (isVar()) cmpChoice();
+      syncVar();
+      draw();
+    }),
+  );
+  // La mínima i la màxima es comparen per dies: amb 24 hores o diversos dies triats, o si la d'avui encara no s'ha
+  // assolit, el dia passa a avui o a ahir (les dades del Meteocat porten prop d'una hora de retard)
+  function cmpChoice() {
+    const ok = assolida(varCamp(rankVar), new Date(Date.now() - (catMode() ? 60 : 5) * 60e3));
+    if (choice === '24h' || choice === 'range' || (choice === 'avui' && !ok)) setChoice(ok ? 'avui' : 'ahir');
+  }
+  document.querySelectorAll('[data-cmp]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const was = rankCmp;
+      rankCmp = b.dataset.cmp;
+      rankVar = byOrder('variacio');
+      if (rankCmp === 'ara') setChoice('avui');
+      else { if (was === 'ara') setChoice('avui'); cmpChoice(); }
       syncVar();
       draw();
     }),
@@ -878,7 +928,7 @@ export async function startEstudi() {
     if (tpl === 'neu') return `meteocadi-neu-${neuKind === 'parte' ? 'parte' : neuKind === 'ob' ? 'obertures' : neuKind === 'n7' ? '7dies' : '3dies'}-${n(date)}${neuFmt === 'post' ? '-4x5' : ''}.png`;
     const cat = lastData?.net === 'cat';
     if (lastData?.kind === 'range') return `meteocadi-ranquing-${cat ? 'catalunya-' : ''}${rankVar}-${n(lastData.from)}-${n(lastData.to)}${lastData.time ? `-${lastData.time.replace(':', '')}` : ''}${rankFmt === 'wide' ? '-horitzontal' : rankFmt === 'post' ? '-4x5' : ''}.png`;
-    return `meteocadi-ranquing-${cat ? 'catalunya-' : ''}${rankVar}-${n(date)}${cat && lastData.kind === '24h' ? `-24h-${lastData.time.replace(':', '')}` : isAra() && lastData.time ? `-${lastData.time.replace(':', '')}` : ''}${rankFmt === 'wide' ? '-horitzontal' : rankFmt === 'post' ? '-4x5' : ''}.png`;
+    return `meteocadi-ranquing-${cat ? 'catalunya-' : ''}${rankVar}-${n(date)}${cat && lastData.kind === '24h' ? `-24h-${lastData.time.replace(':', '')}` : (isAra() || isVar()) && lastData.time ? `-${lastData.time.replace(':', '')}` : ''}${rankFmt === 'wide' ? '-horitzontal' : rankFmt === 'post' ? '-4x5' : ''}.png`;
   }
   async function blob() {
     await document.fonts.ready;
